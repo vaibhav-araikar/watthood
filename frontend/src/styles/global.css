@@ -1,29 +1,10 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
-
+/* WattHood Electric Forest Theme */
+@import "@watthood/shared/theme.css";
 @import "tailwindcss";
 
 /* WattHood Electric Forest Theme */
-@theme {
-  --color-primary: #38e88a;
-  --color-primary-hover: #24c875;
-  --color-primary-light: #92f5bc;
-
-  --color-background: #080d0b;
-  --color-brand-background: #101b17;
-  --color-card: #14221b;
-  --color-elevated: #203229;
-  --color-input: #19271f;
-  --color-border: #2b4034;
-
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #a0b3a8;
-  --color-text-on-primary: #080d0b;
-
-  --font-sans: "Plus Jakarta Sans", sans-serif;
-
-  --radius-card: 16px;
-  --radius-control: 10px;
-}
+@import "@watthood/shared/theme.css";
 
 :root {
   color-scheme: dark;

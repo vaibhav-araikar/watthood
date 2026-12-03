@@ -1,0 +1,18 @@
+/* Generated from tokens.js. Do not edit directly. */
+@theme static {
+    --color-primary: #38E88A;
+    --color-primary-hover: #24C875;
+    --color-primary-light: #92F5BC;
+    --color-background: #080D0B;
+    --color-brand-background: #101B17;
+    --color-card: #14221B;
+    --color-elevated: #203229;
+    --color-input: #19271F;
+    --color-border: #2B4034;
+    --color-text-primary: #FFFFFF;
+    --color-text-secondary: #A0B3A8;
+    --color-text-on-primary: #080D0B;
+    --font-sans: "Plus Jakarta Sans", sans-serif;
+    --radius-card: 16px;
+    --radius-control: 10px;
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WattHood health response",
+  "type": "object",
+  "required": [
+    "success",
+    "message",
+    "database",
+    "timestamp"
+  ],
+  "properties": {
+    "success": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string"
+    },
+    "database": {
+      "enum": [
+        "connected",
+        "disconnected"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "if": {
+    "properties": {
+      "success": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "database": {
+        "const": "connected"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "database": {
+        "const": "disconnected"
+      }
+    }
+  }
+}

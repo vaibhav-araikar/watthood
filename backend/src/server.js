@@ -1,15 +1,28 @@
 import "dotenv/config";
 import mongoose from "mongoose";
+import User from "./models/user.model.js";
+import { getAccessTokenSecret } from "./utils/jwt.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
 
 const PORT = process.env.PORT || 5000;
+const JWT_ACCESS_SECRET = getAccessTokenSecret();
 
 const startServer = async () => {
   try {
     // Connect database before starting server
     await connectDB();
+
+    // Wait for user database indexes
+    // Wait for user database indexes
+    if (process.env.NODE_ENV === "development") {
+      getAccessTokenSecret();
+
+      await User.init();
+
+      console.log("User indexes initialized successfully");
+    }
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);

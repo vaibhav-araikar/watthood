@@ -7,6 +7,7 @@ const connectDB = async () => {
 
   // Connect to MongoDB Atlas
   const connection = await mongoose.connect(process.env.MONGODB_URI, {
+    dbName: process.env.MONGODB_DB_NAME || "watthood_dev",
     serverSelectionTimeoutMS: 10000,
   });
 

@@ -18,6 +18,7 @@
   "type": "module",
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
+    "@watthood/shared": "file:../shared",
     "axios": "^1.22.0",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",

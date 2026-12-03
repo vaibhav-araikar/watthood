@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import mongoose from "mongoose";
+import { HEALTH_ROUTE } from "@watthood/shared";
+import authRoutes from "./routes/auth.routes.js";
 
 import { notFound, errorHandler } from "./middleware/error.middleware.js";
 
@@ -40,7 +42,7 @@ morgan.token("safe-path", (req) => req.path);
 app.use(morgan(":method :safe-path :status :response-time ms"));
 
 // Health check API
-app.get("/api/v1/health", (req, res) => {
+app.get(HEALTH_ROUTE, (req, res) => {
   const isConnected = mongoose.connection.readyState === 1;
 
   res.status(isConnected ? 200 : 503).json({
@@ -52,6 +54,11 @@ app.get("/api/v1/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Authentication routes (development only)
+if (process.env.NODE_ENV === "development") {
+  app.use("/api/v1/auth", authRoutes);
+}
 
 // Error handling middleware
 app.use(notFound);
