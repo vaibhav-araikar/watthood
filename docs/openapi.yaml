@@ -1,0 +1,260 @@
+openapi: 3.1.0
+info:
+  title: WattHood API - planned route inventory
+  version: 0.0.1
+  description: Draft only. No routes implemented; schemas and security contracts are pending.
+servers:
+  - url: http://localhost:5000/api/v1
+paths:
+  /auth/register:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /auth/login:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /auth/refresh:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /users/me:
+    get:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /vehicles:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /hosts/apply:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /locations/geocode:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers/nearby:
+    get:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers/{id}:
+    get:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers/{id}/availability:
+    get:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers/{id}/location:
+    patch:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /chargers/{id}/confirm-location:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings/estimate:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings/{id}/accept:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings/{id}/reject:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings/{id}/cancel:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /bookings/{id}/verify-arrival:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /sessions/start:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /sessions/{id}/meter-readings:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /sessions/{id}/stop:
+    post:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /sessions/{id}/bill:
+    get:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /payments/order:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /webhooks/payments:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /payments/history:
+    get:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /payouts/me:
+    get:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /notifications/devices:
+    post:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /notifications/devices/{id}:
+    delete:
+      x-implementation-status: planned
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: Response contract to be defined during implementation.
+  /admin/dashboard:
+    get:
+      x-implementation-status: planned
+      responses:
+        default:
+          description: Response contract to be defined during implementation.

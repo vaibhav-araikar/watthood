@@ -1,0 +1,33 @@
+# Dependencies and package caches
+node_modules/
+.pnpm-store/
+
+# Local environments and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# Build, test and tool outputs
+dist/
+build/
+coverage/
+.expo/
+.expo-shared/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Local IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
