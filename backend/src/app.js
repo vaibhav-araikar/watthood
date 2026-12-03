@@ -1,0 +1,60 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import mongoose from "mongoose";
+
+import { notFound, errorHandler } from "./middleware/error.middleware.js";
+
+const app = express();
+
+// Allowed frontend and admin origins
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// Security middleware
+app.use(helmet());
+
+// CORS configuration
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
+
+// Parse incoming request data
+app.use(express.json({ limit: "1mb" }));
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: "1mb",
+  }),
+);
+
+// Request logging without query strings
+morgan.token("safe-path", (req) => req.path);
+
+app.use(morgan(":method :safe-path :status :response-time ms"));
+
+// Health check API
+app.get("/api/v1/health", (req, res) => {
+  const isConnected = mongoose.connection.readyState === 1;
+
+  res.status(isConnected ? 200 : 503).json({
+    success: isConnected,
+    message: isConnected
+      ? "WattHood backend is running"
+      : "Database is unavailable",
+    database: isConnected ? "connected" : "disconnected",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Error handling middleware
+app.use(notFound);
+app.use(errorHandler);
+
+export default app;
