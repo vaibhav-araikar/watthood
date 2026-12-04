@@ -49,3 +49,55 @@ export const refreshLimiter = rateLimit({
     message: "Too many refresh requests. Please try again later.",
   },
 });
+
+// Limit OTP requests from each IP address
+export const otpIpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+
+  limit: 60,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many requests. Please try again later",
+  },
+});
+
+// Limit OTP requests per authenticated account
+export const otpRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+
+  limit: 10,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many OTP requests. Please try again later",
+  },
+});
+
+// Limit OTP verification attempts per account
+export const otpVerifyLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+
+  limit: 25,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many verification attempts. Please try again later",
+  },
+});

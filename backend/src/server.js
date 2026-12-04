@@ -6,6 +6,9 @@ import AuthSession from "./models/authSession.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
+import OtpChallenge from "./models/otpChallenge.model.js";
+
+import { getOtpSecret } from "./utils/otp.js";
 
 const PORT = process.env.PORT || 5000;
 const JWT_ACCESS_SECRET = getAccessTokenSecret();
@@ -16,10 +19,9 @@ const startServer = async () => {
     await connectDB();
 
     // Wait for user database indexes
-    // Wait for user database indexes
-    // Wait for user database indexes
     if (process.env.NODE_ENV === "development") {
       getAccessTokenSecret();
+      getOtpSecret();
 
       await User.init();
 
@@ -28,6 +30,10 @@ const startServer = async () => {
       await AuthSession.init();
 
       console.log("Session indexes initialized successfully");
+
+      await OtpChallenge.init();
+
+      console.log("OTP indexes initialized successfully");
     }
 
     const server = app.listen(PORT, () => {
