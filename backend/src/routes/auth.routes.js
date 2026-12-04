@@ -15,6 +15,18 @@ import {
 } from "../controllers/passwordReset.controller.js";
 
 import {
+  getProfile,
+  getUserPermissions,
+} from "../controllers/profile.controller.js";
+
+import {
+  logout,
+  logoutAll,
+  listSessions,
+  revokeSession,
+} from "../controllers/deviceSession.controller.js";
+
+import {
   registerLimiter,
   loginLimiter,
   refreshLimiter,
@@ -23,11 +35,16 @@ import {
   otpVerifyLimiter,
   forgotPasswordLimiter,
   resetPasswordLimiter,
+  sessionManagementLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
 
-import { authenticate } from "../middleware/auth.middleware.js";
+import {
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles,
+} from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -76,6 +93,42 @@ router.post(
   requireDevelopmentRecovery,
   resetPasswordLimiter,
   resetPassword,
+);
+
+// Get authenticated user profile
+router.get("/me", authenticate, getProfile);
+
+// Get verified account permissions
+router.get(
+  "/permissions",
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("driver", "pending_host", "verified_host"),
+  getUserPermissions,
+);
+
+// Logout current browser
+router.post("/logout", requireTrustedOrigin, sessionManagementLimiter, logout);
+
+// Logout all devices
+router.post(
+  "/logout-all",
+  requireTrustedOrigin,
+  sessionManagementLimiter,
+  authenticate,
+  logoutAll,
+);
+
+// Get active login sessions
+router.get("/sessions", sessionManagementLimiter, authenticate, listSessions);
+
+// Revoke a particular login session
+router.delete(
+  "/sessions/:sessionId",
+  requireTrustedOrigin,
+  sessionManagementLimiter,
+  authenticate,
+  revokeSession,
 );
 
 export default router;

@@ -83,3 +83,33 @@ export const requireVerifiedAccount = (req, res, next) => {
 
   next();
 };
+
+const ACCOUNT_ROLES = ["driver", "pending_host", "verified_host"];
+
+// Allow access only to specified user roles
+export const requireRoles = (...allowedRoles) => {
+  if (
+    allowedRoles.length === 0 ||
+    allowedRoles.some((role) => !ACCOUNT_ROLES.includes(role))
+  ) {
+    throw new Error("Invalid authorization role configuration");
+  }
+
+  return (req, res, next) => {
+    if (!req.user || !req.auth) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to access this resource",
+      });
+    }
+
+    next();
+  };
+};

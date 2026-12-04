@@ -1,0 +1,3 @@
+.wh-login-page { width: 100%; }
+.wh-login-page .wh-auth-form { gap: 15px; }
+@media (max-height: 780px) { .wh-login-page .wh-auth-form { gap: 12px; } }

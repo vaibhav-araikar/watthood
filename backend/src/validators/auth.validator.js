@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+const MIN_PASSWORD_LENGTH = ["development", "test"].includes(
+  process.env.NODE_ENV,
+)
+  ? 8
+  : 15;
+
 export const registerSchema = z.strictObject({
   name: z
     .string()
@@ -16,7 +22,10 @@ export const registerSchema = z.strictObject({
 
   password: z
     .string()
-    .min(15, "Password must contain at least 15 characters")
+    .min(
+      MIN_PASSWORD_LENGTH,
+      `Password must contain at least ${MIN_PASSWORD_LENGTH} characters`,
+    )
     .refine(
       (password) => Buffer.byteLength(password, "utf8") <= 72,
       "Password must not exceed 72 bytes",

@@ -1,0 +1,48 @@
+/* Electric Forest — authentication design tokens */
+.wh-auth {
+  --wh-primary: #38E88A; --wh-hover: #24C875; --wh-light: #92F5BC;
+  --wh-bg: #080D0B; --wh-brand: #101B17; --wh-card: #14221B;
+  --wh-elevated: #203229; --wh-input: #19271F; --wh-border: #2B4034;
+  --wh-text: #FFFFFF; --wh-muted: #A0B3A8;
+  position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: clamp(12px, 2.2vw, 34px);
+  background: var(--wh-bg); color: var(--wh-text);
+}
+.wh-auth, .wh-auth * { box-sizing: border-box; }
+.wh-auth-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.wh-auth-ambient::before, .wh-auth-ambient::after { content: ""; position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%; filter: blur(75px); opacity: .28; animation: wh-drift 16s ease-in-out infinite alternate; }
+.wh-auth-ambient::before { top: -34%; left: -18%; background: radial-gradient(circle, #38E88A, transparent 65%); }
+.wh-auth-ambient::after { bottom: -40%; right: -17%; background: radial-gradient(circle, #24784e, transparent 65%); animation-delay: -8s; }
+.wh-auth-shell { width: min(100%, 1360px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid #385244; border-radius: 32px; background: rgba(20,34,27,.88); box-shadow: 0 24px 80px #0008, inset 0 1px #ffffff12; min-height: min(650px, calc(100dvh - 44px)); }
+.wh-auth-brand { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; padding: clamp(22px, 3vw, 42px); border-radius: 23px; overflow: hidden; border: 1px solid #365242; background: radial-gradient(ellipse at 25% 28%, #285a40 0, transparent 53%), radial-gradient(ellipse at 88% 65%, #254438 0, transparent 57%), linear-gradient(150deg,#13291f,#101b17 65%,#162f23); }
+.wh-auth-logo { display: inline-flex; align-items: center; gap: 9px; font-size: 24px; font-weight: 750; color: white; text-decoration: none; width: fit-content; }
+.wh-auth-logo svg, .wh-brand-note svg { color: var(--wh-primary); flex-shrink: 0; }
+.wh-auth-art { position: relative; min-height: 180px; height: clamp(190px, 32vh, 290px); display: grid; place-items: center; isolation: isolate; }
+.wh-art-word { position: absolute; inset: 20% 0 auto; text-align: center; font-size: clamp(48px, 6vw, 98px); font-weight: 850; letter-spacing: -.07em; color: #b7ffda20; line-height: 1; white-space: nowrap; }
+.wh-orbit { position: absolute; width: 215px; height: 215px; border: 1px dashed #92f5bc45; border-radius: 50%; animation: wh-orbit 38s linear infinite; }
+.wh-orbit::after { content: ""; position: absolute; top: 7px; left: 52px; width: 8px; height: 8px; border-radius: 50%; background: var(--wh-primary); box-shadow: 0 0 15px var(--wh-primary); }
+.wh-orb { position: relative; display: grid; place-items: center; width: 182px; height: 182px; border-radius: 50%; border: 1px solid #a8ffce80; background: radial-gradient(ellipse at 30% 18%,#e3fffab0,transparent 30%), radial-gradient(ellipse at 78% 82%,#38e88a90,transparent 48%), linear-gradient(145deg,#5fdcae66,#102e25b0 60%,#32805d99); box-shadow: inset 0 0 24px #a7ffcf40, 0 28px 45px #0006, 0 0 55px #38e88a20; animation: wh-float 6s ease-in-out infinite; }
+.wh-orb-icons { display: flex; align-items: center; gap: 8px; color: #caffdf; filter: drop-shadow(0 2px 10px #0b3529); }
+.wh-orb-icons svg:last-child { color: var(--wh-primary); }
+.wh-float { position: absolute; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; color: var(--wh-primary); background: #203229dc; border: 1px solid #92f5bc35; box-shadow: 0 12px 22px #0005; animation: wh-float 5s ease-in-out infinite; }
+.wh-float-top { top: 13%; left: calc(50% + 72px); }
+.wh-float-bottom { bottom: 9%; right: calc(50% + 72px); animation-delay: -2s; }
+.wh-brand-copy h1 { font-size: clamp(27px,3.3vw,46px); line-height: 1.12; letter-spacing: -.04em; font-weight: 750; margin: 0 0 14px; }
+.wh-brand-copy h1 span { color: var(--wh-primary); }
+.wh-brand-copy p { color: var(--wh-muted); font-size: 14px; line-height: 1.6; max-width: 420px; margin: 0 0 14px; }
+.wh-brand-note { display: flex; gap: 9px; align-items: center; color: var(--wh-muted); font-size: 12px; }
+.wh-auth-footer { color: var(--wh-muted); font-size: 11px; margin: 0; }
+.wh-auth-right { display: grid; align-items: center; min-width: 0; padding: clamp(18px, 3vw, 42px); border-radius: 23px; border: 1px solid #2b4034; background: linear-gradient(155deg,#14221b,#0c1510 80%); }
+.wh-auth-inner { width: min(100%, 440px); margin-inline: auto; min-width: 0; }
+.wh-mobile-logo { display: none; }
+.wh-auth-stage { animation: wh-enter .36s cubic-bezier(.2,.75,.2,1) both; --wh-shift: -18px; }
+.wh-auth-stage.wh-forward { --wh-shift: 18px; }
+.wh-auth-stage.wh-leaving { animation: wh-exit .16s ease-in both; }
+@keyframes wh-enter { from { opacity: 0; transform: translate3d(var(--wh-shift),7px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@keyframes wh-exit { from { opacity: 1; transform: translate3d(0,0,0); } to { opacity: 0; transform: translate3d(var(--wh-shift),0,0); } }
+@keyframes wh-drift { to { transform: translate3d(12%,8%,0) scale(1.15); } }
+@keyframes wh-float { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-10px,0); } }
+@keyframes wh-orbit { to { transform: rotate(360deg); } }
+@media (max-width: 860px) { .wh-auth-shell { grid-template-columns: 1fr; max-width: 530px; min-height: auto; border-radius: 24px; padding: 7px; } .wh-auth-brand { display: none; } .wh-auth-right { border-radius: 18px; padding: clamp(18px,5vw,36px); } .wh-mobile-logo { display: inline-flex; margin-bottom: 25px; } }
+@media (min-width: 861px) and (max-height: 780px) { .wh-auth-shell { min-height: min(590px, calc(100dvh - 30px)); } .wh-auth { padding-block: 12px; } .wh-auth-brand, .wh-auth-right { padding-block: 20px; } .wh-auth-art { height: 190px; min-height: 190px; } .wh-orb { width: 150px; height: 150px; } .wh-orbit { width: 175px; height: 175px; } .wh-brand-copy h1 { font-size: clamp(27px,3vw,38px); } }
+@media (prefers-reduced-motion: reduce) { .wh-auth *, .wh-auth *::before, .wh-auth *::after { animation: none !important; transition: none !important; } }

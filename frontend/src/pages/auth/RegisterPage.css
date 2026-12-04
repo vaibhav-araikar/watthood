@@ -1,0 +1,6 @@
+.wh-register-page { width: 100%; }
+.wh-register-page .wh-auth-form { gap: 10px; }
+.wh-match { font-size: 11px; margin-top: -3px; }
+.wh-match-good { color: var(--wh-primary); }
+.wh-match-bad { color: #fca5a5; }
+@media (min-width: 861px) and (max-height: 780px) { .wh-register-page .wh-auth-form { gap: 8px; } }
