@@ -6,22 +6,62 @@ import {
 import { requestOtp, verifyOtp } from "../services/otp.service.js";
 
 import {
-  deliverOtp,
-  isDevelopmentOtpAllowed,
-} from "../services/otpDelivery.service.js";
+  getOtpDeliveryMode,
+  deliverAccountOtp,
+} from "../services/accountOtpDelivery.service.js";
 
 // Restrict simulated OTP endpoints to local development
 export const requireDevelopmentOtp = (req, res, next) => {
-  const remoteAddress = req.socket.remoteAddress;
-
   const isLocalRequest = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
-    remoteAddress,
+    req.socket.remoteAddress,
   );
 
-  if (!isLocalRequest || !isDevelopmentOtpAllowed(req.user)) {
+  const channel = req.body?.channel;
+
+  if (!["email", "phone"].includes(channel)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid OTP channel",
+    });
+  }
+
+  const deliveryMode = getOtpDeliveryMode(req.user, channel);
+
+  // // Debug OTP delivery configuration
+  // console.log("OTP Delivery Debug:", {
+  //   isLocalRequest,
+
+  //   remoteAddress: req.socket.remoteAddress,
+
+  //   channel,
+
+  //   userEmailAvailable: Boolean(req.user?.email),
+
+  //   emailMatches:
+  //     Boolean(process.env.EMAIL_TEST_TO?.trim()) &&
+  //     req.user?.email?.trim().toLowerCase() ===
+  //       process.env.EMAIL_TEST_TO?.trim().toLowerCase(),
+
+  //   environment: process.env.NODE_ENV,
+
+  //   database: process.env.MONGODB_DB_NAME,
+
+  //   emailMode: process.env.OTP_EMAIL_DELIVERY_MODE,
+
+  //   apiKeyConfigured: Boolean(process.env.RESEND_API_KEY),
+
+  //   senderConfigured: Boolean(process.env.EMAIL_FROM),
+
+  //   deliveryMode,
+  // });
+
+  if (!isLocalRequest || !deliveryMode) {
     return res.status(403).json({
       success: false,
-      message: "Development OTP delivery is unavailable",
+      message:
+        channel === "email"
+          ? "Email OTP delivery is unavailable for this account"
+          : "Mobile OTP delivery is currently unavailable",
     });
   }
 
@@ -84,11 +124,27 @@ export const sendOtp = async (req, res, next) => {
     }
 
     // Deliver OTP through development delivery service
-    deliverOtp(req.user, channel, challenge.otp);
+    const isDelivered = await deliverAccountOtp(req.user, challenge);
+
+    if (!isDelivered) {
+      res.set("Retry-After", "60");
+
+      return res.status(502).json({
+        success: false,
+        message:
+          "Unable to send verification code. Please try again after 60 seconds.",
+      });
+    }
+
+    const deliveryMode = getOtpDeliveryMode(req.user, channel);
 
     return res.status(200).json({
       success: true,
-      message: "Development OTP generated",
+      message:
+        deliveryMode === "console"
+          ? "Development OTP generated"
+          : "Verification code sent successfully",
+
       data: {
         channel: challenge.channel,
         challengeId: challenge.challengeId,
