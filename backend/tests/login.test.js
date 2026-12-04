@@ -11,6 +11,7 @@ import { generateAccessToken, verifyAccessToken } from "../src/utils/jwt.js";
 process.env.JWT_ACCESS_SECRET = "a".repeat(64);
 
 const userId = "6b113e48bc57652ac0d58fd7";
+const sessionId = "6b113e48bc57652ac0d58fd8";
 
 // Test email login
 test("Accept email login", () => {
@@ -44,11 +45,12 @@ test("Reject invalid login identifier", () => {
 
 // Test restricted token generation
 test("Generate and verify restricted JWT", () => {
-  const token = generateAccessToken(userId, false);
+  const token = generateAccessToken(userId, false, sessionId);
 
   const payload = verifyAccessToken(token);
 
   assert.equal(payload.sub, userId);
+  assert.equal(payload.sid, sessionId);
   assert.equal(payload.scope, "verification");
   assert.equal(payload.exp - payload.iat, 900);
 });
@@ -59,6 +61,7 @@ test("Reject JWT with invalid signature", () => {
     {
       purpose: "access",
       scope: "account",
+      sid: sessionId,
     },
     Buffer.from("b".repeat(64), "hex"),
     {
@@ -70,7 +73,10 @@ test("Reject JWT with invalid signature", () => {
     },
   );
 
-  assert.throws(() => verifyAccessToken(token));
+  assert.throws(() => verifyAccessToken(token), {
+    name: "JsonWebTokenError",
+    message: "invalid signature",
+  });
 });
 
 // Test expired token
@@ -79,6 +85,7 @@ test("Reject expired JWT", () => {
     {
       purpose: "access",
       scope: "account",
+      sid: sessionId,
     },
     Buffer.from(process.env.JWT_ACCESS_SECRET, "hex"),
     {
@@ -90,5 +97,31 @@ test("Reject expired JWT", () => {
     },
   );
 
-  assert.throws(() => verifyAccessToken(token));
+  assert.throws(() => verifyAccessToken(token), {
+    name: "TokenExpiredError",
+  });
+});
+
+// Reject tokens without a session ID
+test("Reject JWT without session ID", () => {
+  assert.throws(() => {
+    generateAccessToken(userId, false);
+  }, /Invalid session ID/);
+
+  const token = jwt.sign(
+    {
+      purpose: "access",
+      scope: "account",
+    },
+    Buffer.from(process.env.JWT_ACCESS_SECRET, "hex"),
+    {
+      algorithm: "HS256",
+      subject: userId,
+      issuer: "watthood-backend",
+      audience: "watthood-users",
+      expiresIn: 900,
+    },
+  );
+
+  assert.throws(() => verifyAccessToken(token), /Invalid access token/);
 });

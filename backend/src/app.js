@@ -5,6 +5,7 @@ import morgan from "morgan";
 import mongoose from "mongoose";
 import { HEALTH_ROUTE } from "@watthood/shared";
 import authRoutes from "./routes/auth.routes.js";
+import cookieParser from "cookie-parser";
 
 import { notFound, errorHandler } from "./middleware/error.middleware.js";
 
@@ -17,6 +18,8 @@ const allowedOrigins = (process.env.CORS_ORIGINS || "")
   .filter(Boolean);
 
 // Security middleware
+// Parse incoming cookies
+app.use(cookieParser());
 app.use(helmet());
 
 // CORS configuration

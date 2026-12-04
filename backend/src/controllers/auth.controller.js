@@ -2,6 +2,14 @@ import { registerSchema, loginSchema } from "../validators/auth.validator.js";
 
 import { registerUser, loginUser } from "../services/auth.service.js";
 
+import { refreshSession } from "../services/session.service.js";
+
+import {
+  REFRESH_COOKIE_NAME,
+  setRefreshCookie,
+  clearRefreshCookie,
+} from "../utils/cookies.js";
+
 // Handle user registration request
 export const register = async (req, res, next) => {
   try {
@@ -68,22 +76,57 @@ export const login = async (req, res, next) => {
     }
 
     // Authenticate user
-    const data = await loginUser(result.data);
+    const session = await loginUser(result.data, req.get("User-Agent"));
 
-    if (!data) {
+    if (!session) {
       return res.status(401).json({
         success: false,
         message: "Invalid login credentials",
       });
     }
 
+    // Store refresh token in HttpOnly cookie
+    setRefreshCookie(res, session.refreshToken, session.expiresAt);
+
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      data,
+      data: session.data,
     });
   } catch (error) {
     // Forward unexpected errors
+    next(error);
+  }
+};
+
+// Refresh existing authentication session
+export const refresh = async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+
+    // Read refresh token from cookie
+    const refreshToken = req.cookies[REFRESH_COOKIE_NAME];
+
+    const session = await refreshSession(refreshToken);
+
+    if (!session) {
+      clearRefreshCookie(res);
+
+      return res.status(401).json({
+        success: false,
+        message: "Session expired or invalid. Please login again.",
+      });
+    }
+
+    // Replace old refresh token cookie
+    setRefreshCookie(res, session.refreshToken, session.expiresAt);
+
+    return res.status(200).json({
+      success: true,
+      message: "Session refreshed successfully",
+      data: session.data,
+    });
+  } catch (error) {
     next(error);
   }
 };

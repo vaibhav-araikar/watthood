@@ -17,11 +17,18 @@ export const getAccessTokenSecret = () => {
 };
 
 // Generate access token
-export const generateAccessToken = (userId, isVerified) => {
+export const generateAccessToken = (userId, isVerified, sessionId) => {
+  const sid = sessionId?.toString();
+
+  if (!sid || !/^[a-f0-9]{24}$/.test(sid)) {
+    throw new Error("Invalid session ID");
+  }
+
   return jwt.sign(
     {
       purpose: "access",
       scope: isVerified ? "account" : "verification",
+      sid,
     },
     getAccessTokenSecret(),
     {
@@ -46,6 +53,9 @@ export const verifyAccessToken = (token) => {
     typeof payload !== "object" ||
     payload.purpose !== "access" ||
     typeof payload.sub !== "string" ||
+    !/^[a-f0-9]{24}$/.test(payload.sub) ||
+    typeof payload.sid !== "string" ||
+    !/^[a-f0-9]{24}$/.test(payload.sid) ||
     typeof payload.exp !== "number" ||
     !["account", "verification"].includes(payload.scope)
   ) {

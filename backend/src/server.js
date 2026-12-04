@@ -2,6 +2,7 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import User from "./models/user.model.js";
 import { getAccessTokenSecret } from "./utils/jwt.js";
+import AuthSession from "./models/authSession.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -16,12 +17,17 @@ const startServer = async () => {
 
     // Wait for user database indexes
     // Wait for user database indexes
+    // Wait for user database indexes
     if (process.env.NODE_ENV === "development") {
       getAccessTokenSecret();
 
       await User.init();
 
       console.log("User indexes initialized successfully");
+
+      await AuthSession.init();
+
+      console.log("Session indexes initialized successfully");
     }
 
     const server = app.listen(PORT, () => {
