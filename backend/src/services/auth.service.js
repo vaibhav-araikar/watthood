@@ -1,7 +1,6 @@
 import User from "../models/user.model.js";
-
+import mongoose from "mongoose";
 import { hashPassword, comparePassword } from "../utils/password.js";
-
 import { createSession } from "./session.service.js";
 
 // Register a new user
@@ -56,11 +55,33 @@ export const loginUser = async (loginData, userAgent) => {
     return null;
   }
 
-  // Update last login time
-  user.lastLoginAt = new Date();
+  return await mongoose.connection.transaction(async (session) => {
+    // Update last login time
+    const currentUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        passwordHash: user.passwordHash,
+        accountStatus: "active",
+      },
+      {
+        $set: {
+          lastLoginAt: new Date(),
+        },
+        $inc: {
+          __v: 1,
+        },
+      },
+      {
+        session,
+        returnDocument: "after",
+      },
+    );
 
-  await user.save();
+    if (!currentUser) {
+      return null;
+    }
 
-  // Create authentication session
-  return await createSession(user, userAgent);
+    // Create authentication session
+    return await createSession(currentUser, userAgent, session);
+  });
 };

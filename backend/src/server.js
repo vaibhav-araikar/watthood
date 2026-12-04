@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import User from "./models/user.model.js";
 import { getAccessTokenSecret } from "./utils/jwt.js";
 import AuthSession from "./models/authSession.model.js";
+import PasswordReset from "./models/passwordReset.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -34,6 +35,10 @@ const startServer = async () => {
       await OtpChallenge.init();
 
       console.log("OTP indexes initialized successfully");
+
+      await PasswordReset.init();
+
+      console.log("Password reset indexes initialized successfully");
     }
 
     const server = app.listen(PORT, () => {

@@ -9,12 +9,20 @@ import {
 } from "../controllers/otp.controller.js";
 
 import {
+  forgotPassword,
+  resetPassword,
+  requireDevelopmentRecovery,
+} from "../controllers/passwordReset.controller.js";
+
+import {
   registerLimiter,
   loginLimiter,
   refreshLimiter,
   otpIpLimiter,
   otpRequestLimiter,
   otpVerifyLimiter,
+  forgotPasswordLimiter,
+  resetPasswordLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -50,6 +58,24 @@ router.post(
   requireDevelopmentOtp,
   otpVerifyLimiter,
   confirmOtp,
+);
+
+// Request password reset token
+router.post(
+  "/forgot-password",
+  requireTrustedOrigin,
+  requireDevelopmentRecovery,
+  forgotPasswordLimiter,
+  forgotPassword,
+);
+
+// Reset account password
+router.post(
+  "/reset-password",
+  requireTrustedOrigin,
+  requireDevelopmentRecovery,
+  resetPasswordLimiter,
+  resetPassword,
 );
 
 export default router;

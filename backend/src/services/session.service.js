@@ -39,20 +39,27 @@ export const buildAuthResponse = (user, sessionId) => {
 };
 
 // Create a new authentication session
-export const createSession = async (user, userAgent) => {
+export const createSession = async (user, userAgent, dbSession) => {
   const sessionId = new mongoose.Types.ObjectId();
 
   const refreshToken = generateRefreshToken(sessionId);
 
   const expiresAt = getRefreshTokenExpiry();
 
-  await AuthSession.create({
-    _id: sessionId,
-    userId: user._id,
-    refreshTokenHash: hashRefreshToken(refreshToken),
-    userAgent: userAgent?.slice(0, 512) || null,
-    expiresAt,
-  });
+  await AuthSession.create(
+    [
+      {
+        _id: sessionId,
+        userId: user._id,
+        refreshTokenHash: hashRefreshToken(refreshToken),
+        userAgent: userAgent?.slice(0, 512) || null,
+        expiresAt,
+      },
+    ],
+    {
+      session: dbSession,
+    },
+  );
 
   return {
     data: buildAuthResponse(user, sessionId),
