@@ -1,88 +1,86 @@
-import api from "./api.js";
+import User from "../models/user.model.js";
+import mongoose from "mongoose";
+import { hashPassword, comparePassword } from "../utils/password.js";
+import { createSession } from "./session.service.js";
 
 // Register a new user
 export const registerUser = async (userData) => {
-  const response = await api.post("/auth/register", userData);
+  const { name, email, phone, password } = userData;
 
-  return response.data;
-};
+  // Convert password into a secure hash
+  const passwordHash = await hashPassword(password);
 
-// Login existing user
-export const loginUser = async (credentials) => {
-  const response = await api.post("/auth/login", credentials);
-
-  return response.data;
-};
-
-// Restore or refresh authentication session
-export const refreshUser = async () => {
-  const response = await api.post("/auth/refresh");
-
-  return response.data;
-};
-
-// Logout current browser
-export const logoutUser = async () => {
-  const response = await api.post("/auth/logout");
-
-  return response.data;
-};
-
-// Request password reset email
-export const forgotPassword = async (email) => {
-  const response = await api.post("/auth/forgot-password", {
+  // Create a new user
+  const user = await User.create({
+    name,
     email,
+    phone,
+    passwordHash,
   });
 
-  return response.data;
+  // Return only required user information
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+
+    emailVerified: Boolean(user.emailVerifiedAt),
+  };
 };
 
-// Reset account password
-export const resetPassword = async (token, newPassword, confirmPassword) => {
-  const response = await api.post("/auth/reset-password", {
-    token,
-    newPassword,
-    confirmPassword,
-  });
+// Login an existing user
+export const loginUser = async (loginData, userAgent) => {
+  const { identifier, password } = loginData;
 
-  return response.data;
-};
+  // Find user using email or phone
+  const searchQuery = identifier.includes("@")
+    ? { email: identifier }
+    : { phone: identifier };
 
-// Get authenticated user profile
-export const getUserProfile = async (accessToken) => {
-  const response = await api.get("/auth/me", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
+  const user = await User.findOne(searchQuery).select("+passwordHash");
 
-  return response.data;
-};
-
-// Get current user permissions
-export const getUserPermissions = async (accessToken) => {
-  const response = await api.get("/auth/permissions", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  return response.data;
-};
-
-// Get a safe authentication error message
-export const getAuthError = (error) => {
-  const response = error.response?.data;
-
-  if (Array.isArray(response?.errors) && response.errors.length > 0) {
-    return response.errors
-      .map((item) => `${item.field}: ${item.message}`)
-      .join(" | ");
+  // Perform password work even if user does not exist
+  if (!user) {
+    await hashPassword(password);
+    return null;
   }
 
-  return (
-    response?.message ||
-    error.message ||
-    "Something went wrong. Please try again."
-  );
+  // Verify entered password
+  const isPasswordCorrect = await comparePassword(password, user.passwordHash);
+
+  if (!isPasswordCorrect || user.accountStatus !== "active") {
+    return null;
+  }
+
+  return await mongoose.connection.transaction(async (session) => {
+    // Update last login time
+    const currentUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        passwordHash: user.passwordHash,
+        accountStatus: "active",
+      },
+      {
+        $set: {
+          lastLoginAt: new Date(),
+        },
+        $inc: {
+          __v: 1,
+        },
+      },
+      {
+        session,
+        returnDocument: "after",
+      },
+    );
+
+    if (!currentUser) {
+      return null;
+    }
+
+    // Create authentication session
+    return await createSession(currentUser, userAgent, session);
+  });
 };
