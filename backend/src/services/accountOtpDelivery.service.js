@@ -16,7 +16,7 @@ export const getOtpDeliveryMode = (user, channel) => {
     return null;
   }
 
-  if (!["email", "phone"].includes(channel)) {
+  if (channel !== "email") {
     return null;
   }
 
@@ -49,7 +49,7 @@ export const deliverAccountOtp = async (user, challenge) => {
   try {
     const deliveryMode = getOtpDeliveryMode(user, channel);
 
-    const expectedDestination = channel === "email" ? user.email : user.phone;
+    const expectedDestination = user.email;
 
     // Prevent delivery to an unauthorized destination
     if (!deliveryMode || destination !== expectedDestination) {

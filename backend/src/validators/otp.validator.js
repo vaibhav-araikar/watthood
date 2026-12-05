@@ -2,12 +2,12 @@ import { z } from "zod";
 
 // Validate OTP request
 export const requestOtpSchema = z.strictObject({
-  channel: z.enum(["email", "phone"]),
+  channel: z.literal("email"),
 });
 
 // Validate OTP verification request
 export const verifyOtpSchema = z.strictObject({
-  channel: z.enum(["email", "phone"]),
+  channel: z.literal("email"),
 
   challengeId: z.uuid(),
 

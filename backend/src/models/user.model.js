@@ -47,11 +47,6 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
-    phoneVerifiedAt: {
-      type: Date,
-      default: null,
-    },
-
     accountStatus: {
       type: String,
       enum: ["active", "suspended", "deletion_pending"],
