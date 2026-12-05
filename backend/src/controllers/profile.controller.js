@@ -6,7 +6,7 @@ export const getProfile = (req, res) => {
 
   const user = req.user;
 
-  const isVerified = Boolean(user.emailVerifiedAt && user.phoneVerifiedAt);
+  const isVerified = Boolean(user.emailVerifiedAt);
 
   return res.status(200).json({
     success: true,
@@ -29,8 +29,6 @@ export const getProfile = (req, res) => {
         accountStatus: user.accountStatus,
 
         emailVerified: Boolean(user.emailVerifiedAt),
-
-        phoneVerified: Boolean(user.phoneVerifiedAt),
 
         verificationRequired: !isVerified,
 

@@ -7,19 +7,22 @@ import {
 } from "../src/validators/otp.validator.js";
 
 // Test valid OTP request
-test("Accept valid OTP channels", () => {
+test("Accept email OTP request", () => {
   assert.equal(
     requestOtpSchema.safeParse({
       channel: "email",
     }).success,
     true,
   );
+});
 
+// Reject unsupported OTP channels
+test("Reject phone OTP request", () => {
   assert.equal(
     requestOtpSchema.safeParse({
       channel: "phone",
     }).success,
-    true,
+    false,
   );
 });
 
@@ -50,6 +53,17 @@ test("Reject invalid OTP verification request", () => {
     channel: "email",
     challengeId: "invalid-id",
     otp: "123",
+  });
+
+  assert.equal(result.success, false);
+});
+
+// Reject unsupported phone OTP verification
+test("Reject phone OTP verification request", () => {
+  const result = verifyOtpSchema.safeParse({
+    channel: "phone",
+    challengeId: "550e8400-e29b-41d4-a716-446655440000",
+    otp: "012345",
   });
 
   assert.equal(result.success, false);

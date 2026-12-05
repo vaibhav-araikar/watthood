@@ -57,7 +57,7 @@ router.post("/login", requireTrustedOrigin, loginLimiter, login);
 // Refresh authentication session
 router.post("/refresh", requireTrustedOrigin, refreshLimiter, refresh);
 
-// Request or resend verification OTP
+// Request or resend email verification OTP
 router.post(
   "/otp/request",
   otpIpLimiter,
@@ -67,7 +67,7 @@ router.post(
   sendOtp,
 );
 
-// Verify email or mobile OTP
+// Verify email OTP
 router.post(
   "/otp/verify",
   otpIpLimiter,

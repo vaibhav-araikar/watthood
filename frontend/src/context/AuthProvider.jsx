@@ -33,9 +33,7 @@ const AuthProvider = ({ children }) => {
 
     isAuthenticated: authState.status === "authenticated",
 
-    isVerified: Boolean(
-      authState.user?.emailVerified && authState.user?.phoneVerified,
-    ),
+    isVerified: Boolean(authState.user?.emailVerified),
 
     login,
 

@@ -16,6 +16,7 @@ export const getOtpDeliveryMode = (user, channel) => {
     return null;
   }
 
+  // Allow only email OTP
   if (channel !== "email") {
     return null;
   }
@@ -24,7 +25,6 @@ export const getOtpDeliveryMode = (user, channel) => {
 
   // Allow real email delivery to configured test email
   if (
-    channel === "email" &&
     process.env.OTP_EMAIL_DELIVERY_MODE === "resend_test" &&
     process.env.RESEND_API_KEY &&
     process.env.EMAIL_FROM &&
@@ -73,7 +73,7 @@ export const deliverAccountOtp = async (user, challenge) => {
 
     // Send development console OTP
     if (deliveryMode === "console") {
-      await deliverOtp(user, channel, otp);
+      await deliverOtp(user, "email", otp);
 
       return true;
     }

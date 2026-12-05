@@ -13,7 +13,6 @@ const createUser = (role = "driver") => ({
   role,
   accountStatus: "active",
   emailVerifiedAt: new Date(),
-  phoneVerifiedAt: new Date(),
 });
 
 // Create mock Express request and response
@@ -46,7 +45,7 @@ const runMiddleware = (middleware, req) => {
 };
 
 // Test verified account access
-test("Allow fully verified account", () => {
+test("Allow email verified account", () => {
   const result = runMiddleware(requireVerifiedAccount, {
     user: createUser(),
     auth: { scope: "account" },
@@ -67,20 +66,19 @@ test("Reject verification-only token", () => {
 });
 
 // Test incomplete account verification
-test("Reject partially verified accounts", () => {
-  for (const field of ["emailVerifiedAt", "phoneVerifiedAt"]) {
-    const user = createUser();
+test("Reject accounts with unverified email", () => {
+  const user = createUser();
 
-    user[field] = null;
+  user.emailVerifiedAt = null;
 
-    const result = runMiddleware(requireVerifiedAccount, {
-      user,
-      auth: { scope: "account" },
-    });
+  const result = runMiddleware(requireVerifiedAccount, {
+    user,
+    auth: { scope: "account" },
+  });
 
-    assert.equal(result.statusCode, 403);
-    assert.equal(result.nextCalled, false);
-  }
+  assert.equal(result.statusCode, 403);
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.body.message, "Email verification required");
 });
 
 // Test verified host authorization
@@ -146,7 +144,7 @@ test("Deny permissions for unverified, suspended and unknown roles", () => {
   const users = [
     {
       ...createUser(),
-      phoneVerifiedAt: null,
+      emailVerifiedAt: null,
     },
     {
       ...createUser("verified_host"),

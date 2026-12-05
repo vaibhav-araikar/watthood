@@ -1,9 +1,7 @@
 // Get permissions based on current user role
 export const getPermissions = (user) => {
   const isVerified =
-    user.accountStatus === "active" &&
-    Boolean(user.emailVerifiedAt) &&
-    Boolean(user.phoneVerifiedAt);
+    user.accountStatus === "active" && Boolean(user.emailVerifiedAt);
 
   const isDriver = user.role === "driver";
 

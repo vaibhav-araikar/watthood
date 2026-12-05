@@ -70,14 +70,10 @@ export const authenticate = async (req, res, next) => {
 
 // Allow only verified accounts
 export const requireVerifiedAccount = (req, res, next) => {
-  if (
-    req.auth?.scope !== "account" ||
-    !req.user?.emailVerifiedAt ||
-    !req.user?.phoneVerifiedAt
-  ) {
+  if (req.auth?.scope !== "account" || !req.user?.emailVerifiedAt) {
     return res.status(403).json({
       success: false,
-      message: "Email and mobile verification required",
+      message: "Email verification required",
     });
   }
 

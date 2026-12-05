@@ -18,7 +18,8 @@ export const requireDevelopmentOtp = (req, res, next) => {
 
   const channel = req.body?.channel;
 
-  if (!["email", "phone"].includes(channel)) {
+  // Allow only email OTP
+  if (channel !== "email") {
     return res.status(400).json({
       success: false,
       message: "Invalid OTP channel",
@@ -27,41 +28,10 @@ export const requireDevelopmentOtp = (req, res, next) => {
 
   const deliveryMode = getOtpDeliveryMode(req.user, channel);
 
-  // // Debug OTP delivery configuration
-  // console.log("OTP Delivery Debug:", {
-  //   isLocalRequest,
-
-  //   remoteAddress: req.socket.remoteAddress,
-
-  //   channel,
-
-  //   userEmailAvailable: Boolean(req.user?.email),
-
-  //   emailMatches:
-  //     Boolean(process.env.EMAIL_TEST_TO?.trim()) &&
-  //     req.user?.email?.trim().toLowerCase() ===
-  //       process.env.EMAIL_TEST_TO?.trim().toLowerCase(),
-
-  //   environment: process.env.NODE_ENV,
-
-  //   database: process.env.MONGODB_DB_NAME,
-
-  //   emailMode: process.env.OTP_EMAIL_DELIVERY_MODE,
-
-  //   apiKeyConfigured: Boolean(process.env.RESEND_API_KEY),
-
-  //   senderConfigured: Boolean(process.env.EMAIL_FROM),
-
-  //   deliveryMode,
-  // });
-
   if (!isLocalRequest || !deliveryMode) {
     return res.status(403).json({
       success: false,
-      message:
-        channel === "email"
-          ? "Email OTP delivery is unavailable for this account"
-          : "Mobile OTP delivery is currently unavailable",
+      message: "Email OTP delivery is unavailable for this account",
     });
   }
 
@@ -184,10 +154,9 @@ export const confirmOtp = async (req, res, next) => {
     if (verification.status === "verified") {
       return res.status(200).json({
         success: true,
-        message: `${channel === "email" ? "Email" : "Mobile"} verified successfully`,
+        message: "Email verified successfully",
         data: {
           emailVerified: verification.emailVerified,
-          phoneVerified: verification.phoneVerified,
           verificationRequired: verification.verificationRequired,
         },
       });

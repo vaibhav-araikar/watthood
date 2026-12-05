@@ -15,7 +15,7 @@ import { generateAccessToken, ACCESS_TOKEN_EXPIRY } from "../utils/jwt.js";
 
 // Generate authentication response
 export const buildAuthResponse = (user, sessionId) => {
-  const isVerified = Boolean(user.emailVerifiedAt && user.phoneVerifiedAt);
+  const isVerified = Boolean(user.emailVerifiedAt);
 
   return {
     accessToken: generateAccessToken(user._id, isVerified, sessionId),
@@ -31,7 +31,6 @@ export const buildAuthResponse = (user, sessionId) => {
       role: user.role,
 
       emailVerified: Boolean(user.emailVerifiedAt),
-      phoneVerified: Boolean(user.phoneVerifiedAt),
 
       verificationRequired: !isVerified,
     },

@@ -13,28 +13,12 @@ import {
   OTP_MAX_ATTEMPTS,
 } from "../utils/otp.js";
 
-// Get verification field and destination field
-const getChannelFields = (channel) => {
-  if (channel === "email") {
-    return {
-      destinationField: "email",
-      verifiedField: "emailVerifiedAt",
-    };
-  }
-
-  if (channel === "phone") {
-    return {
-      destinationField: "phone",
-      verifiedField: "phoneVerifiedAt",
-    };
-  }
-
-  throw new Error("Invalid OTP channel");
-};
-
 // Generate and store a new OTP challenge
 export const requestOtp = async (userId, channel) => {
-  const { destinationField, verifiedField } = getChannelFields(channel);
+  // Allow only email OTP
+  if (channel !== "email") {
+    throw new Error("Invalid OTP channel");
+  }
 
   try {
     return await mongoose.connection.transaction(async (session) => {
@@ -49,14 +33,14 @@ export const requestOtp = async (userId, channel) => {
       }
 
       // Prevent unnecessary OTP requests
-      if (user[verifiedField]) {
+      if (user.emailVerifiedAt) {
         return { status: "already_verified" };
       }
 
       // Find existing OTP challenge
       const existingChallenge = await OtpChallenge.findOne({
         userId,
-        channel,
+        channel: "email",
       }).session(session);
 
       const now = new Date();
@@ -80,8 +64,8 @@ export const requestOtp = async (userId, channel) => {
 
       const challengeData = {
         userId,
-        channel,
-        destination: user[destinationField],
+        channel: "email",
+        destination: user.email,
         challengeId,
         otpHash: hashOtp(otp, challengeId),
         attempts: 0,
@@ -104,7 +88,7 @@ export const requestOtp = async (userId, channel) => {
       // Return OTP internally for delivery service
       return {
         status: "created",
-        channel,
+        channel: "email",
         challengeId,
         destination: challengeData.destination,
         otp,
@@ -125,7 +109,10 @@ export const requestOtp = async (userId, channel) => {
 
 // Verify an existing OTP challenge
 export const verifyOtp = async (userId, channel, challengeId, otp) => {
-  const { destinationField, verifiedField } = getChannelFields(channel);
+  // Allow only email OTP
+  if (channel !== "email") {
+    throw new Error("Invalid OTP channel");
+  }
 
   return await mongoose.connection.transaction(async (session) => {
     // Find active user
@@ -138,16 +125,16 @@ export const verifyOtp = async (userId, channel, challengeId, otp) => {
       return { status: "account_unavailable" };
     }
 
-    if (user[verifiedField]) {
+    if (user.emailVerifiedAt) {
       return { status: "already_verified" };
     }
 
     // Find requested OTP challenge
     const challenge = await OtpChallenge.findOne({
       userId,
-      channel,
+      channel: "email",
       challengeId,
-      destination: user[destinationField],
+      destination: user.email,
       consumedAt: null,
     })
       .select("+otpHash")
@@ -193,15 +180,14 @@ export const verifyOtp = async (userId, channel, challengeId, otp) => {
     await challenge.save({ session });
 
     // Mark registered destination as verified
-    user[verifiedField] = now;
+    user.emailVerifiedAt = now;
 
     await user.save({ session });
 
     return {
       status: "verified",
       emailVerified: Boolean(user.emailVerifiedAt),
-      phoneVerified: Boolean(user.phoneVerifiedAt),
-      verificationRequired: !(user.emailVerifiedAt && user.phoneVerifiedAt),
+      verificationRequired: !user.emailVerifiedAt,
     };
   });
 };

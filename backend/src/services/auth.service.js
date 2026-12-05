@@ -27,7 +27,6 @@ export const registerUser = async (userData) => {
     role: user.role,
 
     emailVerified: Boolean(user.emailVerifiedAt),
-    phoneVerified: Boolean(user.phoneVerifiedAt),
   };
 };
 

@@ -76,8 +76,6 @@ const AuthTestPage = () => {
               <p>Role: {user.role}</p>
 
               <p>Email verified: {String(user.emailVerified)}</p>
-
-              <p>Mobile verified: {String(user.phoneVerified)}</p>
             </>
           )}
         </div>
