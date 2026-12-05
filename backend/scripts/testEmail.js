@@ -1,42 +1,49 @@
 import "dotenv/config";
 
-import { sendEmail } from "../src/services/email.service.js";
+import { sendGmailEmail } from "../src/services/gmail.service.js";
 
 import { createOtpEmail } from "../src/templates/otpEmail.template.js";
 
 import { generateOtp } from "../src/utils/otp.js";
 
-// Test real email delivery
-const testEmail = async () => {
+// Test Gmail OTP email delivery
+const testGmail = async () => {
   try {
     if (process.env.NODE_ENV !== "development") {
-      throw new Error("Email test is allowed only in development");
+      throw new Error("Gmail testing is allowed only in development");
     }
 
-    const to = process.env.EMAIL_TEST_TO;
+    const recipient = process.env.GMAIL_TEST_TO?.trim();
 
-    if (!to) {
-      throw new Error("EMAIL_TEST_TO is not configured");
+    if (!recipient) {
+      throw new Error("Gmail test recipient is not configured");
     }
 
+    // Generate secure six-digit OTP
     const otp = generateOtp();
 
+    // Reuse existing WattHood OTP email template
     const email = createOtpEmail(otp);
 
-    const result = await sendEmail({
-      to,
+    // Send test email
+    const result = await sendGmailEmail({
+      to: recipient,
+
       ...email,
-      subject: "[Development Test] WattHood verification",
+
+      subject: "[Development Test] WattHood Email Verification",
     });
 
-    console.log("Email request successful");
+    console.log("Gmail OTP email request successful");
 
     console.log("Message ID:", result.messageId);
   } catch (error) {
-    console.error("Email test failed:", error.message);
+    console.error("Gmail test failed");
+
+    console.error("Error code:", error.code || error.name);
 
     process.exitCode = 1;
   }
 };
 
-await testEmail();
+await testGmail();

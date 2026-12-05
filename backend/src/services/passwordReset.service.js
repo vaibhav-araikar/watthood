@@ -16,7 +16,7 @@ import {
 
 import {
   deliverPasswordResetToken,
-  isDevelopmentResetAllowed,
+  getPasswordResetDeliveryMode,
 } from "./passwordResetDelivery.service.js";
 
 // Request a password reset token
@@ -28,7 +28,7 @@ export const requestPasswordReset = async (email) => {
     emailVerifiedAt: { $ne: null },
   });
 
-  if (!user || !isDevelopmentResetAllowed(user)) {
+  if (!user || !getPasswordResetDeliveryMode(user)) {
     return;
   }
 
@@ -38,6 +38,8 @@ export const requestPasswordReset = async (email) => {
 
   // Generate a secure reset token
   const token = generateResetToken();
+
+  const tokenHash = hashResetToken(token);
 
   try {
     // Create or replace reset token after cooldown
@@ -50,7 +52,7 @@ export const requestPasswordReset = async (email) => {
         $set: {
           userId: user._id,
           email: user.email,
-          tokenHash: hashResetToken(token),
+          tokenHash,
           expiresAt: getResetTokenExpiry(),
           consumedAt: null,
           lastRequestedAt: now,
@@ -72,7 +74,32 @@ export const requestPasswordReset = async (email) => {
   }
 
   // Deliver reset token after database operation
-  deliverPasswordResetToken(user, token);
+  try {
+    const isDelivered = await deliverPasswordResetToken(user, token);
+
+    if (!isDelivered) {
+      throw new Error("Password reset delivery failed");
+    }
+  } catch {
+    // Invalidate only the token whose delivery failed
+    await PasswordReset.updateOne(
+      {
+        userId: user._id,
+        tokenHash,
+        consumedAt: null,
+      },
+      {
+        $set: {
+          consumedAt: new Date(),
+        },
+      },
+    );
+
+    // Never expose the reset token or recipient information
+    console.error("WattHood password reset email delivery failed");
+
+    return;
+  }
 };
 
 // Reset password using a valid reset token
@@ -126,7 +153,7 @@ export const resetUserPassword = async (token, newPassword) => {
       accountStatus: "active",
     }).session(session);
 
-    if (!user || !isDevelopmentResetAllowed(user)) {
+    if (!user || !getPasswordResetDeliveryMode(user)) {
       return false;
     }
 

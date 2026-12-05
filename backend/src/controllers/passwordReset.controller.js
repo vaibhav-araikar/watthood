@@ -14,11 +14,14 @@ export const requireDevelopmentRecovery = (req, res, next) => {
     req.socket.remoteAddress,
   );
 
+  // Allow console and Gmail password recovery modes
+  const allowedModes = ["console", "gmail_dev"];
+
   if (
     !isLocalRequest ||
     process.env.NODE_ENV !== "development" ||
     process.env.MONGODB_DB_NAME !== "watthood_dev" ||
-    process.env.PASSWORD_RESET_DELIVERY_MODE !== "console"
+    !allowedModes.includes(process.env.PASSWORD_RESET_DELIVERY_MODE)
   ) {
     return res.status(403).json({
       success: false,

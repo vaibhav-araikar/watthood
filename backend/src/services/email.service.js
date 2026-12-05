@@ -1,13 +1,15 @@
-// Send transactional email using Resend
+// Send email using Resend API
 export const sendEmail = async ({ to, subject, html, text }) => {
   const apiKey = process.env.RESEND_API_KEY;
 
   const from = process.env.EMAIL_FROM;
 
+  // Validate email configuration
   if (!apiKey || !from) {
-    throw new Error("Email service is not configured");
+    throw new Error("Resend email service is not configured");
   }
 
+  // Send email through Resend API
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
 
@@ -29,9 +31,11 @@ export const sendEmail = async ({ to, subject, html, text }) => {
 
   const result = await response.json();
 
-  // Check email delivery request status
+  // Validate email provider response
   if (!response.ok || !result.id) {
-    throw new Error(`Email provider rejected request (${response.status})`);
+    throw new Error(
+      `Resend email provider rejected request (${response.status})`,
+    );
   }
 
   return {

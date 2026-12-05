@@ -1,86 +1,88 @@
-import User from "../models/user.model.js";
-import mongoose from "mongoose";
-import { hashPassword, comparePassword } from "../utils/password.js";
-import { createSession } from "./session.service.js";
+import api from "./api.js";
 
 // Register a new user
 export const registerUser = async (userData) => {
-  const { name, email, phone, password } = userData;
+  const response = await api.post("/auth/register", userData);
 
-  // Convert password into a secure hash
-  const passwordHash = await hashPassword(password);
-
-  // Create a new user
-  const user = await User.create({
-    name,
-    email,
-    phone,
-    passwordHash,
-  });
-
-  // Return only required user information
-  return {
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-    role: user.role,
-
-    emailVerified: Boolean(user.emailVerifiedAt),
-  };
+  return response.data;
 };
 
-// Login an existing user
-export const loginUser = async (loginData, userAgent) => {
-  const { identifier, password } = loginData;
+// Login existing user
+export const loginUser = async (credentials) => {
+  const response = await api.post("/auth/login", credentials);
 
-  // Find user using email or phone
-  const searchQuery = identifier.includes("@")
-    ? { email: identifier }
-    : { phone: identifier };
+  return response.data;
+};
 
-  const user = await User.findOne(searchQuery).select("+passwordHash");
+// Restore or refresh authentication session
+export const refreshUser = async () => {
+  const response = await api.post("/auth/refresh");
 
-  // Perform password work even if user does not exist
-  if (!user) {
-    await hashPassword(password);
-    return null;
-  }
+  return response.data;
+};
 
-  // Verify entered password
-  const isPasswordCorrect = await comparePassword(password, user.passwordHash);
+// Logout current browser
+export const logoutUser = async () => {
+  const response = await api.post("/auth/logout");
 
-  if (!isPasswordCorrect || user.accountStatus !== "active") {
-    return null;
-  }
+  return response.data;
+};
 
-  return await mongoose.connection.transaction(async (session) => {
-    // Update last login time
-    const currentUser = await User.findOneAndUpdate(
-      {
-        _id: user._id,
-        passwordHash: user.passwordHash,
-        accountStatus: "active",
-      },
-      {
-        $set: {
-          lastLoginAt: new Date(),
-        },
-        $inc: {
-          __v: 1,
-        },
-      },
-      {
-        session,
-        returnDocument: "after",
-      },
-    );
-
-    if (!currentUser) {
-      return null;
-    }
-
-    // Create authentication session
-    return await createSession(currentUser, userAgent, session);
+// Request password reset email
+export const forgotPassword = async (email) => {
+  const response = await api.post("/auth/forgot-password", {
+    email,
   });
+
+  return response.data;
+};
+
+// Reset account password
+export const resetPassword = async (token, newPassword, confirmPassword) => {
+  const response = await api.post("/auth/reset-password", {
+    token,
+    newPassword,
+    confirmPassword,
+  });
+
+  return response.data;
+};
+
+// Get authenticated user profile
+export const getUserProfile = async (accessToken) => {
+  const response = await api.get("/auth/me", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  return response.data;
+};
+
+// Get current user permissions
+export const getUserPermissions = async (accessToken) => {
+  const response = await api.get("/auth/permissions", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  return response.data;
+};
+
+// Get a safe authentication error message
+export const getAuthError = (error) => {
+  const response = error.response?.data;
+
+  if (Array.isArray(response?.errors) && response.errors.length > 0) {
+    return response.errors
+      .map((item) => `${item.field}: ${item.message}`)
+      .join(" | ");
+  }
+
+  return (
+    response?.message ||
+    error.message ||
+    "Something went wrong. Please try again."
+  );
 };

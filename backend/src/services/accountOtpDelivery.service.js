@@ -2,6 +2,8 @@ import OtpChallenge from "../models/otpChallenge.model.js";
 
 import { sendEmail } from "./email.service.js";
 
+import { sendGmailEmail } from "./gmail.service.js";
+
 import { createOtpEmail } from "../templates/otpEmail.template.js";
 
 import { isDevelopmentOtpAllowed, deliverOtp } from "./otpDelivery.service.js";
@@ -21,6 +23,21 @@ export const getOtpDeliveryMode = (user, channel) => {
     return null;
   }
 
+  // Retain existing restricted console delivery
+  if (isDevelopmentOtpAllowed(user)) {
+    return "console";
+  }
+
+  // Allow Gmail delivery to registered users
+  if (
+    process.env.OTP_EMAIL_DELIVERY_MODE === "gmail_dev" &&
+    process.env.GMAIL_USER?.trim() &&
+    process.env.GMAIL_APP_PASSWORD?.trim() &&
+    user.email
+  ) {
+    return "gmail";
+  }
+
   const testEmail = process.env.EMAIL_TEST_TO?.trim().toLowerCase();
 
   // Allow real email delivery to configured test email
@@ -32,11 +49,6 @@ export const getOtpDeliveryMode = (user, channel) => {
     user.email === testEmail
   ) {
     return "resend";
-  }
-
-  // Retain existing restricted console delivery
-  if (isDevelopmentOtpAllowed(user)) {
-    return "console";
   }
 
   return null;
@@ -54,6 +66,21 @@ export const deliverAccountOtp = async (user, challenge) => {
     // Prevent delivery to an unauthorized destination
     if (!deliveryMode || destination !== expectedDestination) {
       throw new Error("OTP delivery is unavailable");
+    }
+
+    // Send real email OTP using Gmail
+    if (deliveryMode === "gmail") {
+      const email = createOtpEmail(otp);
+
+      const result = await sendGmailEmail({
+        to: destination,
+        ...email,
+      });
+
+      console.log("WattHood Gmail OTP request accepted");
+      console.log("Message ID:", result.messageId);
+
+      return true;
     }
 
     // Send real email OTP

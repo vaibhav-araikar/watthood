@@ -28,6 +28,26 @@ export const logoutUser = async () => {
   return response.data;
 };
 
+// Request password reset email
+export const forgotPassword = async (email) => {
+  const response = await api.post("/auth/forgot-password", {
+    email,
+  });
+
+  return response.data;
+};
+
+// Reset account password
+export const resetPassword = async (token, newPassword, confirmPassword) => {
+  const response = await api.post("/auth/reset-password", {
+    token,
+    newPassword,
+    confirmPassword,
+  });
+
+  return response.data;
+};
+
 // Get authenticated user profile
 export const getUserProfile = async (accessToken) => {
   const response = await api.get("/auth/me", {
