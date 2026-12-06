@@ -254,6 +254,18 @@ const ProfilePhotoEditor = ({ photo }) => {
 
   return (
     <div className="wh-photo-editor" aria-busy={busy}>
+      {/* Confirm profile picture removal */}
+      {showRemoveModal && (
+        <ConfirmationModal
+          title="Remove profile picture?"
+          description="Your current profile picture will be removed and replaced with your name initials. You can upload a new photo anytime."
+          confirmText="Remove photo"
+          cancelText="Cancel"
+          onConfirm={handleRemove}
+          onCancel={() => setShowRemoveModal(false)}
+        />
+      )}
+
       <input
         ref={fileInput}
         type="file"
