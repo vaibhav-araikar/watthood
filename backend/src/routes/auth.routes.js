@@ -21,6 +21,13 @@ import {
 } from "../controllers/profile.controller.js";
 
 import {
+  requireDevelopmentImageStorage,
+  uploadAndReplaceProfileImage,
+  getProfileImage,
+  deleteProfileImage,
+} from "../controllers/profileImage.controller.js";
+
+import {
   logout,
   logoutAll,
   listSessions,
@@ -38,6 +45,8 @@ import {
   resetPasswordLimiter,
   sessionManagementLimiter,
   profileUpdateLimiter,
+  profileImageUpdateLimiter,
+  profileImageReadLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -108,6 +117,38 @@ router.patch(
   requireVerifiedAccount,
   profileUpdateLimiter,
   updateProfile,
+);
+
+// Upload or replace profile image
+router.post(
+  "/profile-image",
+  requireTrustedOrigin,
+  requireDevelopmentImageStorage,
+  authenticate,
+  requireVerifiedAccount,
+  profileImageUpdateLimiter,
+  uploadAndReplaceProfileImage,
+);
+
+// Retrieve authenticated user's profile image
+router.get(
+  "/profile-image",
+  requireDevelopmentImageStorage,
+  authenticate,
+  requireVerifiedAccount,
+  profileImageReadLimiter,
+  getProfileImage,
+);
+
+// Remove authenticated user's profile image
+router.delete(
+  "/profile-image",
+  requireTrustedOrigin,
+  requireDevelopmentImageStorage,
+  authenticate,
+  requireVerifiedAccount,
+  profileImageUpdateLimiter,
+  deleteProfileImage,
 );
 
 // Get verified account permissions

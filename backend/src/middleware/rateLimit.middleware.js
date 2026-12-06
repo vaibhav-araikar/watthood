@@ -167,3 +167,39 @@ export const profileUpdateLimiter = rateLimit({
     message: "Too many profile updates. Please try again later.",
   },
 });
+
+// Limit profile image changes per authenticated account
+export const profileImageUpdateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 10,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many profile image changes. Please try again later.",
+  },
+});
+
+// Limit profile image retrieval per authenticated account
+export const profileImageReadLimiter = rateLimit({
+  windowMs: 60 * 1000,
+
+  limit: 60,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many image requests. Please try again later.",
+  },
+});
