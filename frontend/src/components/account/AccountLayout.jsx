@@ -1,5 +1,6 @@
 ﻿import { useState } from "react";
 import useProfilePhoto from "../../hooks/useProfilePhoto.js";
+import useProfileSync from "../../hooks/useProfileSync.js";
 
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
@@ -13,6 +14,7 @@ import {
   Settings,
   LogOut,
   LoaderCircle,
+  RefreshCw,
 } from "lucide-react";
 
 import useAuth from "../../hooks/useAuth.js";
@@ -59,9 +61,11 @@ const navigationItems = [
 
 // Reusable account settings layout
 const AccountLayout = () => {
-  const { user, logout, loadProfilePhoto } = useAuth();
+  const { user, logout, loadProfile, loadProfilePhoto } = useAuth();
 
   const photo = useProfilePhoto(user, loadProfilePhoto);
+
+  const profileSync = useProfileSync(user.id, loadProfile);
 
   const navigate = useNavigate();
 
@@ -112,9 +116,33 @@ const AccountLayout = () => {
         </Link>
 
         <div className="wh-account-heading">
-          <h1>Account settings</h1>
+          <div className="wh-account-heading-row">
+            <div>
+              <h1>Account settings</h1>
 
-          <p>Manage your personal information, security and preferences.</p>
+              <p>Manage your personal information, security and preferences.</p>
+            </div>
+
+            <button
+              type="button"
+              className="wh-account-refresh"
+              onClick={profileSync.refresh}
+              disabled={profileSync.refreshing || loggingOut}
+            >
+              <RefreshCw
+                size={16}
+                className={profileSync.refreshing ? "wh-route-spinner" : ""}
+              />
+
+              {profileSync.refreshing ? "Refreshing..." : "Refresh profile"}
+            </button>
+          </div>
+
+          {profileSync.error && (
+            <p className="wh-account-sync-error" role="alert">
+              {profileSync.error}
+            </p>
+          )}
         </div>
 
         <div className="wh-account-grid">

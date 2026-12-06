@@ -1,0 +1,94 @@
+﻿.wh-foundation-account {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  margin-bottom: 28px;
+  border: 1px solid #2b4034;
+  border-radius: 18px;
+  background: #14221b;
+}
+
+.wh-foundation-account h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.wh-foundation-account p {
+  margin: 0;
+  color: #a0b3a8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wh-foundation-account-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wh-foundation-account-user > div {
+  min-width: 0;
+}
+
+.wh-foundation-account-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #38e88a;
+  font-size: 12px;
+}
+
+.wh-foundation-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.wh-foundation-account-link,
+.wh-foundation-account-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.wh-foundation-account-link {
+  background: #38e88a;
+  color: #080d0b;
+}
+
+.wh-foundation-account-link:hover {
+  background: #24c875;
+}
+
+.wh-foundation-account-secondary {
+  border: 1px solid #2b4034;
+  background: #19271f;
+  color: #ffffff;
+}
+
+.wh-foundation-account-secondary:hover {
+  background: #203229;
+}
+
+@media (max-width: 480px) {
+  .wh-foundation-account {
+    padding: 18px;
+  }
+
+  .wh-foundation-account-actions > a {
+    flex: 1;
+  }
+}

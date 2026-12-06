@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-
+import FoundationAccountNav from "../components/account/FoundationAccountNav.jsx";
 import {
   Zap,
   Server,
@@ -53,6 +53,19 @@ const FoundationPage = () => {
         </div>
 
         {/* System status */}
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold mb-2">Development Foundation</h2>
+
+          <p className="text-text-secondary">
+            Frontend setup and system connectivity.
+          </p>
+        </div>
+
+        {/* Account navigation */}
+        <FoundationAccountNav />
+
+        {/* System status */}
+        <Card className="mb-5"></Card>
         <Card className="mb-5">
           <div className="flex items-center gap-3 mb-5">
             <Server className="text-primary" />

@@ -250,3 +250,62 @@
     animation: none;
   }
 }
+
+/* Account profile synchronization */
+.wh-account-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.wh-account-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid #2b4034;
+  border-radius: 10px;
+  background: #14221b;
+  color: #38e88a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.wh-account-refresh:not(:disabled):hover {
+  background: #203229;
+}
+
+.wh-account-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wh-account-heading .wh-account-sync-error {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: 10px;
+  background: rgba(248, 113, 113, 0.07);
+  color: #fca5a5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .wh-account-heading-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-account-refresh {
+    transition: none;
+  }
+}
