@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useRef, useState } from "react";
 
 import {
   ShieldCheck,
@@ -6,7 +6,12 @@ import {
   Info,
   CheckCircle2,
   AlertCircle,
+  LoaderCircle,
 } from "lucide-react";
+
+import useAuth from "../../hooks/useAuth.js";
+
+import { getAuthError } from "../../services/auth.service.js";
 
 import PasswordField from "../../components/account/PasswordField.jsx";
 
@@ -27,19 +32,21 @@ const initialValues = {
 
 // Manage account security settings
 const SecurityPage = () => {
+  const { changePassword } = useAuth();
+
+  const submitting = useRef(false);
+
   const [values, setValues] = useState(initialValues);
 
-  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [error, setError] = useState("");
 
   const errors = validatePasswordChange(values);
 
-  const strength = getPasswordStrength(
-    values.newPassword,
-  );
+  const strength = getPasswordStrength(values.newPassword);
 
-  const hasChanges = Object.values(values).some(
-    (value) => value.length > 0,
-  );
+  const hasChanges = Object.values(values).some((value) => value.length > 0);
 
   const isValid = Object.keys(errors).length === 0;
 
@@ -50,26 +57,58 @@ const SecurityPage = () => {
       [field]: value,
     }));
 
-    setMessage("");
+    setError("");
   };
 
   // Clear password form
   const handleCancel = () => {
-    setValues(initialValues);
-    setMessage("");
-  };
-
-  // Validate form before API integration
-  const handleSubmit = (event) => {
-    event.preventDefault();
-
-    if (!isValid) {
+    if (submitting.current) {
       return;
     }
 
-    setMessage(
-      "Form validation passed. Password update API integration is pending.",
-    );
+    setValues(initialValues);
+    setError("");
+  };
+
+  // Validate form and submit password change request
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (!isValid || submitting.current) {
+      return;
+    }
+
+    // Prevent duplicate password change requests
+    submitting.current = true;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      // Change password using authenticated API request
+      await changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
+      });
+
+      // Remove passwords from form after successful update
+      setValues(initialValues);
+
+      // ProtectedRoute redirects to login after session clearing
+    } catch (error) {
+      if (!error.response && error.request) {
+        setError(
+          "Unable to confirm the password change. Please check your connection and sign in again before retrying.",
+        );
+      } else {
+        setError(getAuthError(error));
+      }
+    } finally {
+      submitting.current = false;
+
+      setSaving(false);
+    }
   };
 
   return (
@@ -94,52 +133,38 @@ const SecurityPage = () => {
         <div>
           <h3>Change password</h3>
 
-          <p>
-            Update your password to keep your account secure.
-          </p>
+          <p>Update your password to keep your account secure.</p>
         </div>
       </div>
 
       <form
         className="wh-security-form"
         onSubmit={handleSubmit}
+        aria-busy={saving}
       >
         <PasswordField
           id="current-password"
           label="Current password"
           value={values.currentPassword}
-          onChange={(value) =>
-            handleChange("currentPassword", value)
-          }
+          onChange={(value) => handleChange("currentPassword", value)}
           autoComplete="current-password"
-          error={
-            values.currentPassword
-              ? errors.currentPassword
-              : ""
-          }
+          disabled={saving}
+          error={values.currentPassword ? errors.currentPassword : ""}
         />
 
         <PasswordField
           id="new-password"
           label="New password"
           value={values.newPassword}
-          onChange={(value) =>
-            handleChange("newPassword", value)
-          }
+          onChange={(value) => handleChange("newPassword", value)}
           autoComplete="new-password"
-          error={
-            values.newPassword
-              ? errors.newPassword
-              : ""
-          }
+          disabled={saving}
+          error={values.newPassword ? errors.newPassword : ""}
         />
 
         {/* Live password length indicator */}
         {values.newPassword && (
-          <div
-            className="wh-password-strength"
-            aria-live="polite"
-          >
+          <div className="wh-password-strength" aria-live="polite">
             <div className="wh-password-strength-bars">
               {[1, 2, 3, 4].map((level) => (
                 <span
@@ -161,26 +186,21 @@ const SecurityPage = () => {
         <div className="wh-password-requirements">
           <span
             className={
-              values.newPassword.length >= MIN_PASSWORD_LENGTH
-                ? "is-valid"
-                : ""
+              values.newPassword.length >= MIN_PASSWORD_LENGTH ? "is-valid" : ""
             }
           >
             <CheckCircle2 size={15} />
-
             At least {MIN_PASSWORD_LENGTH} characters
           </span>
 
           <span
             className={
-              values.newPassword &&
-              getPasswordBytes(values.newPassword) <= 72
+              values.newPassword && getPasswordBytes(values.newPassword) <= 72
                 ? "is-valid"
                 : ""
             }
           >
             <CheckCircle2 size={15} />
-
             Maximum 72 UTF-8 bytes
           </span>
 
@@ -194,7 +214,6 @@ const SecurityPage = () => {
             }
           >
             <CheckCircle2 size={15} />
-
             Different from your current password
           </span>
         </div>
@@ -203,15 +222,10 @@ const SecurityPage = () => {
           id="confirm-password"
           label="Confirm new password"
           value={values.confirmPassword}
-          onChange={(value) =>
-            handleChange("confirmPassword", value)
-          }
+          onChange={(value) => handleChange("confirmPassword", value)}
           autoComplete="new-password"
-          error={
-            values.confirmPassword
-              ? errors.confirmPassword
-              : ""
-          }
+          disabled={saving}
+          error={values.confirmPassword ? errors.confirmPassword : ""}
         />
 
         {/* Display session revocation information */}
@@ -222,22 +236,22 @@ const SecurityPage = () => {
             <strong>Important security information</strong>
 
             <p>
-              Changing your password will sign you out of
-              all active sessions, including this device.
-              You will need to sign in again using your
+              Changing your password will sign you out of all active sessions,
+              including this device. You will need to sign in again using your
               new password.
             </p>
           </div>
         </div>
 
-        {message && (
+        {/* Display password change errors */}
+        {error && (
           <div
-            className="wh-security-feedback"
-            role="status"
+            className="wh-security-feedback wh-security-feedback--error"
+            role="alert"
           >
             <AlertCircle size={18} />
 
-            <span>{message}</span>
+            <span>{error}</span>
           </div>
         )}
 
@@ -247,7 +261,7 @@ const SecurityPage = () => {
             type="button"
             className="wh-security-cancel"
             onClick={handleCancel}
-            disabled={!hasChanges}
+            disabled={!hasChanges || saving}
           >
             Cancel
           </button>
@@ -255,11 +269,15 @@ const SecurityPage = () => {
           <button
             type="submit"
             className="wh-security-save"
-            disabled={!isValid}
+            disabled={!isValid || saving}
           >
-            <ShieldCheck size={18} />
+            {saving ? (
+              <LoaderCircle size={18} className="wh-route-spinner" />
+            ) : (
+              <ShieldCheck size={18} />
+            )}
 
-            Update password
+            {saving ? "Updating password..." : "Update password"}
           </button>
         </div>
       </form>

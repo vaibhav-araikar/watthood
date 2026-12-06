@@ -13,6 +13,7 @@ import {
   uploadProfilePhoto,
   loadProfilePhoto,
   removeProfilePhoto,
+  changePassword,
 } from "../utils/authStore.js";
 
 // Provide authentication state throughout application
@@ -54,6 +55,8 @@ const AuthProvider = ({ children }) => {
     loadProfilePhoto,
 
     removeProfilePhoto,
+
+    changePassword,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

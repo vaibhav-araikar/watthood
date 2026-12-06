@@ -13,6 +13,8 @@ import {
   removeProfileImage,
 } from "../services/profile.service.js";
 
+import { changeAccountPassword } from "../services/security.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -243,10 +245,7 @@ export const loadProfile = async () => {
 // Update personal information
 export const updateProfile = async (profileData) => {
   return runAuthenticatedRequest(async (token) => {
-    const response = await updateUserProfile(
-      token,
-      profileData,
-    );
+    const response = await updateUserProfile(token, profileData);
 
     updateState({
       user: response.data.user,
@@ -260,10 +259,7 @@ export const updateProfile = async (profileData) => {
 // Upload or replace account profile picture
 export const uploadProfilePhoto = async (imageFile) => {
   return runAuthenticatedRequest(async (token) => {
-    const response = await uploadProfileImage(
-      token,
-      imageFile,
-    );
+    const response = await uploadProfileImage(token, imageFile);
 
     const profileImage = response.data.profileImage;
 
@@ -304,5 +300,21 @@ export const removeProfilePhoto = async () => {
     });
 
     return true;
+  });
+};
+
+// Change password and clear revoked authentication session
+export const changePassword = async (passwordData) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await changeAccountPassword(token, passwordData);
+
+    if (response?.success !== true || response?.data?.requiresLogin !== true) {
+      throw new Error("Unexpected password change response");
+    }
+
+    // Remove revoked access token and user state
+    clearSession();
+
+    return response;
   });
 };

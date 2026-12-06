@@ -343,3 +343,36 @@
     animation: none;
   }
 }
+
+/* Password change API error */
+.wh-security-feedback--error {
+  border-color: rgba(248, 113, 113, 0.25);
+  background: rgba(248, 113, 113, 0.07);
+  color: #fca5a5;
+}
+
+.wh-security-feedback--error > svg {
+  color: #f87171;
+}
+
+/* Prevent interaction during password update */
+.wh-security-input:has(input:disabled) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.wh-security-input input:disabled,
+.wh-security-input button:disabled {
+  cursor: not-allowed;
+}
+
+/* Maintain loading button dimensions */
+.wh-security-save {
+  min-width: 170px;
+}
+
+@media (max-width: 400px) {
+  .wh-security-save {
+    min-width: 0;
+  }
+}
