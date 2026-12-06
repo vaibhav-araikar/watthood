@@ -9,29 +9,21 @@ import AuthSession from "../src/models/authSession.model.js";
 import PasswordReset from "../src/models/passwordReset.model.js";
 import OtpChallenge from "../src/models/otpChallenge.model.js";
 
-import {
-  hashPassword,
-  comparePassword,
-} from "../src/utils/password.js";
+import { hashPassword, comparePassword } from "../src/utils/password.js";
 
-import {
-  changeUserPassword,
-} from "../src/services/changePassword.service.js";
+import { changeUserPassword } from "../src/services/changePassword.service.js";
 
 const mongoUri = process.env.WATTHOOD_TEST_MONGO_URI;
 
 // Generate an isolated temporary database name
 const databaseName =
-  "watthood_test_" + randomUUID().replaceAll("-", "");
+  "watthood_test_" + randomUUID().replaceAll("-", "").slice(0, 24);
 
 const currentPassword = "ExampleOldPassword123!";
 const newPassword = "ExampleNewPassword456!";
 
 test("Real password change transaction integration", async (t) => {
-  assert.ok(
-    mongoUri,
-    "WATTHOOD_TEST_MONGO_URI is required",
-  );
+  assert.ok(mongoUri, "WATTHOOD_TEST_MONGO_URI is required");
 
   try {
     // Connect only to the isolated test database
@@ -42,10 +34,7 @@ test("Real password change transaction integration", async (t) => {
       serverSelectionTimeoutMS: 10000,
     });
 
-    assert.equal(
-      mongoose.connection.name,
-      databaseName,
-    );
+    assert.equal(mongoose.connection.name, databaseName);
 
     console.log("Connected to isolated test database");
 
@@ -59,9 +48,7 @@ test("Real password change transaction integration", async (t) => {
 
     const now = new Date();
 
-    const expiresAt = new Date(
-      Date.now() + 60 * 60 * 1000,
-    );
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     // Seed an isolated verified test user
     await User.collection.insertOne({
@@ -150,15 +137,9 @@ test("Real password change transaction integration", async (t) => {
           OtpChallenge,
           "deleteMany",
           async function (filter, options) {
-            await originalDeleteMany.call(
-              this,
-              filter,
-              options,
-            );
+            await originalDeleteMany.call(this, filter, options);
 
-            throw new Error(
-              "Simulated transaction failure",
-            );
+            throw new Error("Simulated transaction failure");
           },
         );
 
@@ -177,18 +158,12 @@ test("Real password change transaction integration", async (t) => {
         assert.deepEqual(after, before);
 
         assert.equal(
-          await comparePassword(
-            currentPassword,
-            after.user.passwordHash,
-          ),
+          await comparePassword(currentPassword, after.user.passwordHash),
           true,
         );
 
         assert.equal(
-          await comparePassword(
-            newPassword,
-            after.user.passwordHash,
-          ),
+          await comparePassword(newPassword, after.user.passwordHash),
           false,
         );
 
@@ -199,71 +174,49 @@ test("Real password change transaction integration", async (t) => {
       },
     );
 
-    await t.test(
-      "Commit successful password change",
-      async () => {
-        const result = await changeUserPassword(
-          requestData,
-        );
+    await t.test("Commit successful password change", async () => {
+      const result = await changeUserPassword(requestData);
 
-        assert.deepEqual(result, {
-          success: true,
-        });
+      assert.deepEqual(result, {
+        success: true,
+      });
 
-        const state = await readState();
+      const state = await readState();
 
-        // Verify new password hash
-        assert.equal(
-          await comparePassword(
-            newPassword,
-            state.user.passwordHash,
-          ),
-          true,
-        );
+      // Verify new password hash
+      assert.equal(
+        await comparePassword(newPassword, state.user.passwordHash),
+        true,
+      );
 
-        // Verify old password is rejected
-        assert.equal(
-          await comparePassword(
-            currentPassword,
-            state.user.passwordHash,
-          ),
-          false,
-        );
+      // Verify old password is rejected
+      assert.equal(
+        await comparePassword(currentPassword, state.user.passwordHash),
+        false,
+      );
 
-        assert.notEqual(
-          state.user.passwordHash,
-          newPassword,
-        );
+      assert.notEqual(state.user.passwordHash, newPassword);
 
-        // Verify both authentication sessions are revoked
-        assert.equal(state.sessions.length, 2);
+      // Verify both authentication sessions are revoked
+      assert.equal(state.sessions.length, 2);
 
-        for (const session of state.sessions) {
-          assert.ok(session.revokedAt instanceof Date);
+      for (const session of state.sessions) {
+        assert.ok(session.revokedAt instanceof Date);
 
-          assert.equal(
-            session.revokeReason,
-            "password_change",
-          );
-        }
+        assert.equal(session.revokeReason, "password_change");
+      }
 
-        // Verify password reset token is consumed
-        assert.ok(
-          state.resetToken.consumedAt instanceof Date,
-        );
+      // Verify password reset token is consumed
+      assert.ok(state.resetToken.consumedAt instanceof Date);
 
-        // Verify OTP challenge is deleted
-        assert.equal(
-          state.otpChallenge,
-          null,
-        );
+      // Verify OTP challenge is deleted
+      assert.equal(state.otpChallenge, null);
 
-        console.log("New password hash verified");
-        console.log("Both sessions revoked");
-        console.log("Reset token invalidated");
-        console.log("OTP challenge invalidated");
-      },
-    );
+      console.log("New password hash verified");
+      console.log("Both sessions revoked");
+      console.log("Reset token invalidated");
+      console.log("OTP challenge invalidated");
+    });
   } finally {
     try {
       // Delete only the temporary database created for this test
