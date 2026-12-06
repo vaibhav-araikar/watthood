@@ -14,6 +14,8 @@ import {
   requireDevelopmentRecovery,
 } from "../controllers/passwordReset.controller.js";
 
+import { changePassword } from "../controllers/changePassword.controller.js";
+
 import {
   getProfile,
   updateProfile,
@@ -47,6 +49,7 @@ import {
   profileUpdateLimiter,
   profileImageUpdateLimiter,
   profileImageReadLimiter,
+  changePasswordLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -104,6 +107,16 @@ router.post(
   requireDevelopmentRecovery,
   resetPasswordLimiter,
   resetPassword,
+);
+
+// Change authenticated account password
+router.post(
+  "/change-password",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  changePasswordLimiter,
+  changePassword,
 );
 
 // Get authenticated user profile
