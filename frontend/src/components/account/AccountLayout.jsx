@@ -1,0 +1,191 @@
+﻿import { useState } from "react";
+import useProfilePhoto from "../../hooks/useProfilePhoto.js";
+
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
+
+import {
+  Zap,
+  ArrowLeft,
+  UserRound,
+  ShieldCheck,
+  Smartphone,
+  Bell,
+  Settings,
+  LogOut,
+  LoaderCircle,
+} from "lucide-react";
+
+import useAuth from "../../hooks/useAuth.js";
+
+import { getAuthError } from "../../services/auth.service.js";
+
+import ProfileAvatar from "./ProfileAvatar.jsx";
+
+import "./AccountLayout.css";
+
+// Account settings navigation
+const navigationItems = [
+  {
+    label: "My profile",
+    path: "/account/profile",
+    icon: UserRound,
+    available: true,
+  },
+  {
+    label: "Security",
+    path: "/account/security",
+    icon: ShieldCheck,
+    available: false,
+  },
+  {
+    label: "Active devices",
+    path: "/account/devices",
+    icon: Smartphone,
+    available: false,
+  },
+  {
+    label: "Notifications",
+    path: "/account/notifications",
+    icon: Bell,
+    available: false,
+  },
+  {
+    label: "Preferences",
+    path: "/account/preferences",
+    icon: Settings,
+    available: false,
+  },
+];
+
+// Reusable account settings layout
+const AccountLayout = () => {
+  const { user, logout, loadProfilePhoto } = useAuth();
+
+  const photo = useProfilePhoto(user, loadProfilePhoto);
+
+  const navigate = useNavigate();
+
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const [error, setError] = useState("");
+
+  // Logout authenticated user
+  const handleLogout = async () => {
+    setError("");
+    setLoggingOut(true);
+
+    try {
+      await logout();
+
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setError(getAuthError(error));
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  return (
+    <div className="wh-account-layout">
+      <header className="wh-account-header">
+        <div className="wh-account-header-inner">
+          <Link to="/" className="wh-account-brand">
+            <div className="wh-account-brand-icon">
+              <Zap size={22} fill="currentColor" />
+            </div>
+
+            <span>WattHood</span>
+          </Link>
+
+          <div className="wh-account-header-user">
+            <span>{user.name}</span>
+
+            <ProfileAvatar name={user.name} size="small" />
+          </div>
+        </div>
+      </header>
+
+      <main className="wh-account-main">
+        <Link to="/" className="wh-account-back">
+          <ArrowLeft size={17} />
+          Back to home
+        </Link>
+
+        <div className="wh-account-heading">
+          <h1>Account settings</h1>
+
+          <p>Manage your personal information, security and preferences.</p>
+        </div>
+
+        <div className="wh-account-grid">
+          <aside className="wh-account-sidebar">
+            <nav aria-label="Account settings">
+              {navigationItems.map((item) => {
+                const Icon = item.icon;
+
+                if (!item.available) {
+                  return (
+                    <button
+                      key={item.path}
+                      type="button"
+                      className="wh-account-nav-item"
+                      disabled
+                      title="Coming soon"
+                    >
+                      <Icon size={19} />
+
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    className={({ isActive }) =>
+                      `wh-account-nav-item ${isActive ? "is-active" : ""}`
+                    }
+                  >
+                    <Icon size={19} />
+
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+
+            <div className="wh-account-sidebar-divider" />
+
+            <button
+              type="button"
+              className="wh-account-logout"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? (
+                <LoaderCircle size={19} className="wh-route-spinner" />
+              ) : (
+                <LogOut size={19} />
+              )}
+
+              <span>{loggingOut ? "Signing out..." : "Sign out"}</span>
+            </button>
+
+            {error && (
+              <p className="wh-account-error" role="alert">
+                {error}
+              </p>
+            )}
+          </aside>
+
+          <section className="wh-account-content">
+            <Outlet context={{ photo }} />
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default AccountLayout;

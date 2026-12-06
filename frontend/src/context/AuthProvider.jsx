@@ -9,6 +9,10 @@ import {
   logout,
   restoreSession,
   loadProfile,
+  updateProfile,
+  uploadProfilePhoto,
+  loadProfilePhoto,
+  removeProfilePhoto,
 } from "../utils/authStore.js";
 
 // Provide authentication state throughout application
@@ -42,6 +46,14 @@ const AuthProvider = ({ children }) => {
     restoreSession,
 
     loadProfile,
+
+    updateProfile,
+
+    uploadProfilePhoto,
+
+    loadProfilePhoto,
+
+    removeProfilePhoto,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router";
+﻿import { Routes, Route, Navigate } from "react-router";
 
 import AuthTestPage from "../pages/AuthTestPage.jsx";
 import FoundationPage from "../pages/FoundationPage";
@@ -12,6 +12,12 @@ import VerifyPage from "../pages/auth/VerifyPage.jsx";
 
 import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage.jsx";
+
+import ProtectedRoute from "./ProtectedRoute.jsx";
+
+import AccountLayout from "../components/account/AccountLayout.jsx";
+
+import ProfilePage from "../pages/account/ProfilePage.jsx";
 
 const AppRoutes = () => {
   return (
@@ -35,10 +41,31 @@ const AppRoutes = () => {
       </Route>
 
       {/* Forgot password page */}
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route
+        path="/forgot-password"
+        element={<ForgotPasswordPage />}
+      />
 
       {/* Reset password page */}
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route
+        path="/reset-password"
+        element={<ResetPasswordPage />}
+      />
+
+      {/* Protected account settings routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/account" element={<AccountLayout />}>
+          <Route
+            index
+            element={<Navigate to="profile" replace />}
+          />
+
+          <Route
+            path="profile"
+            element={<ProfilePage />}
+          />
+        </Route>
+      </Route>
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -1,0 +1,252 @@
+﻿.wh-account-layout {
+  min-height: 100dvh;
+  background: #080d0b;
+  color: #ffffff;
+}
+
+.wh-account-header {
+  background: #101b17;
+  border-bottom: 1px solid #2b4034;
+}
+
+.wh-account-header-inner {
+  max-width: 1240px;
+  min-height: 72px;
+  padding: 12px 32px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.wh-account-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+.wh-account-brand-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #38e88a;
+  color: #080d0b;
+  border-radius: 11px;
+}
+
+.wh-account-header-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wh-account-header-user > span {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-account-main {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 36px 32px 48px;
+}
+
+.wh-account-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: #a0b3a8;
+  font-size: 13px;
+  transition: color 0.2s ease;
+}
+
+.wh-account-back:hover {
+  color: #38e88a;
+}
+
+.wh-account-heading {
+  margin: 24px 0 30px;
+}
+
+.wh-account-heading h1 {
+  margin: 0 0 8px;
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1.1px;
+}
+
+.wh-account-heading p {
+  margin: 0;
+  color: #a0b3a8;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.wh-account-grid {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.wh-account-sidebar {
+  padding: 12px;
+  background: #14221b;
+  border: 1px solid #2b4034;
+  border-radius: 18px;
+}
+
+.wh-account-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wh-account-nav-item,
+.wh-account-logout {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  text-decoration: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #a0b3a8;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.wh-account-nav-item svg,
+.wh-account-logout svg {
+  flex-shrink: 0;
+}
+
+.wh-account-nav-item.is-active {
+  color: #38e88a;
+  background: #203229;
+  border-color: #2b4034;
+}
+
+.wh-account-nav-item:not(:disabled):hover {
+  color: #38e88a;
+  background: #203229;
+}
+
+.wh-account-nav-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wh-account-sidebar-divider {
+  height: 1px;
+  margin: 14px 6px;
+  background: #2b4034;
+}
+
+.wh-account-logout {
+  color: #f87171;
+}
+
+.wh-account-logout:not(:disabled):hover {
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.wh-account-error {
+  margin: 10px;
+  color: #fca5a5;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wh-account-content {
+  min-width: 0;
+  animation: wh-account-enter 0.3s ease both;
+}
+
+@keyframes wh-account-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .wh-account-main {
+    padding: 28px 24px 40px;
+  }
+
+  .wh-account-grid {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .wh-account-header-inner {
+    min-height: 64px;
+    padding: 12px 20px;
+  }
+
+  .wh-account-main {
+    padding: 24px 16px 32px;
+  }
+
+  .wh-account-header-user > span {
+    display: none;
+  }
+
+  .wh-account-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wh-account-sidebar nav {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .wh-account-nav-item {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .wh-account-heading {
+    margin-bottom: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-account-content {
+    animation: none;
+  }
+}

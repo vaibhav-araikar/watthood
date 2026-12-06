@@ -1,0 +1,65 @@
+﻿.wh-route-state {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-background);
+}
+
+.wh-route-state > svg {
+  color: var(--color-primary);
+}
+
+.wh-route-state h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.wh-route-state p {
+  max-width: 420px;
+  margin: 0;
+  color: #a0b3a8;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.wh-route-spinner {
+  animation: wh-route-spin 0.9s linear infinite;
+}
+
+.wh-route-retry {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font: inherit;
+  font-weight: 700;
+  transition: background 0.2s ease;
+}
+
+.wh-route-retry:hover {
+  background: #24c875;
+}
+
+@keyframes wh-route-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-route-spinner {
+    animation: none;
+  }
+}

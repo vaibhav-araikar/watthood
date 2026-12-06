@@ -1,10 +1,17 @@
-import {
+﻿import {
   loginUser,
   refreshUser,
   logoutUser,
   getUserProfile,
   getAuthError,
 } from "../services/auth.service.js";
+
+import {
+  updateUserProfile,
+  uploadProfileImage,
+  getProfileImage,
+  removeProfileImage,
+} from "../services/profile.service.js";
 
 // Store access token only in application memory
 let accessToken = null;
@@ -139,28 +146,163 @@ export const logout = async () => {
   });
 };
 
-// Fetch latest profile from backend
-export const loadProfile = async () => {
+// Execute authenticated requests with one session refresh retry
+const runAuthenticatedRequest = async (
+  operation,
+  verifiedOnly = true,
+  signal,
+) => {
+  const expectedUserId = authState.user?.id;
+
+  if (!expectedUserId) {
+    throw new Error("Authentication required");
+  }
+
   return withAuthLock(async () => {
-    if (!accessToken) {
-      throw new Error("Authentication required");
+    signal?.throwIfAborted();
+
+    // Prevent a queued request from accessing another account
+    if (
+      !accessToken ||
+      authState.status !== "authenticated" ||
+      authState.user?.id !== expectedUserId
+    ) {
+      throw new Error("Authentication session changed");
+    }
+
+    if (verifiedOnly && !authState.user?.emailVerified) {
+      throw new Error("Email verification required");
     }
 
     try {
-      const response = await getUserProfile(accessToken);
-
-      updateState({
-        user: response.data.user,
-        error: null,
-      });
-
-      return response.data.user;
+      return await operation(accessToken);
     } catch (error) {
-      if (error.response?.status === 401) {
-        clearSession();
+      // Retry only authentication failures
+      if (error.response?.status !== 401) {
+        throw error;
       }
 
-      throw error;
+      signal?.throwIfAborted();
+
+      let response;
+
+      // Refresh the session inside the existing authentication lock
+      try {
+        response = await refreshUser();
+      } catch (refreshError) {
+        if (refreshError.response?.status === 401) {
+          clearSession();
+        }
+
+        throw refreshError;
+      }
+
+      // Never retry an old request against a different account
+      if (response.data?.user?.id !== expectedUserId) {
+        clearSession();
+
+        throw new Error("Authentication session changed");
+      }
+
+      saveSession(response.data);
+
+      if (verifiedOnly && !authState.user?.emailVerified) {
+        throw new Error("Email verification required");
+      }
+
+      signal?.throwIfAborted();
+
+      // Retry the original request only once
+      try {
+        return await operation(accessToken);
+      } catch (retryError) {
+        if (retryError.response?.status === 401) {
+          clearSession();
+        }
+
+        throw retryError;
+      }
     }
+  });
+};
+
+// Fetch latest profile from backend
+export const loadProfile = async () => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await getUserProfile(token);
+
+    updateState({
+      user: response.data.user,
+      error: null,
+    });
+
+    return response.data.user;
+  }, false);
+};
+
+// Update personal information
+export const updateProfile = async (profileData) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await updateUserProfile(
+      token,
+      profileData,
+    );
+
+    updateState({
+      user: response.data.user,
+      error: null,
+    });
+
+    return response.data.user;
+  });
+};
+
+// Upload or replace account profile picture
+export const uploadProfilePhoto = async (imageFile) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await uploadProfileImage(
+      token,
+      imageFile,
+    );
+
+    const profileImage = response.data.profileImage;
+
+    updateState({
+      user: {
+        ...authState.user,
+        profileImage,
+      },
+
+      error: null,
+    });
+
+    return profileImage;
+  });
+};
+
+// Retrieve account profile picture
+export const loadProfilePhoto = async (signal) => {
+  return runAuthenticatedRequest(
+    (token) => getProfileImage(token, signal),
+    true,
+    signal,
+  );
+};
+
+// Remove account profile picture
+export const removeProfilePhoto = async () => {
+  return runAuthenticatedRequest(async (token) => {
+    await removeProfileImage(token);
+
+    updateState({
+      user: {
+        ...authState.user,
+        profileImage: null,
+      },
+
+      error: null,
+    });
+
+    return true;
   });
 };

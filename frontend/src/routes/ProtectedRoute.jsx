@@ -1,0 +1,86 @@
+﻿import { useState } from "react";
+
+import { Navigate, Outlet } from "react-router";
+
+import { LoaderCircle, ShieldAlert } from "lucide-react";
+
+import useAuth from "../hooks/useAuth.js";
+
+import "./ProtectedRoute.css";
+
+// Protect authenticated application routes
+const ProtectedRoute = ({ verifiedOnly = true }) => {
+  const {
+    user,
+    status,
+    isLoading,
+    isAuthenticated,
+    isVerified,
+    error,
+    restoreSession,
+  } = useAuth();
+
+  const [retrying, setRetrying] = useState(false);
+
+  // Retry authentication session restoration
+  const handleRetry = async () => {
+    setRetrying(true);
+
+    try {
+      await restoreSession();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  // Wait for authentication session restoration
+  if (isLoading || retrying) {
+    return (
+      <main className="wh-route-state" role="status">
+        <LoaderCircle className="wh-route-spinner" size={36} />
+
+        <h2>Restoring your session</h2>
+
+        <p>Getting your WattHood account ready...</p>
+      </main>
+    );
+  }
+
+  // Handle session restoration errors
+  if (status === "error") {
+    return (
+      <main className="wh-route-state">
+        <ShieldAlert size={40} />
+
+        <h2>Unable to restore your session</h2>
+
+        <p role="alert">
+          {error || "Please check your connection and try again."}
+        </p>
+
+        <button
+          type="button"
+          className="wh-route-retry"
+          onClick={handleRetry}
+        >
+          Try again
+        </button>
+      </main>
+    );
+  }
+
+  // Redirect unauthenticated users
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Redirect users with unverified email
+  if (verifiedOnly && !isVerified) {
+    return <Navigate to="/verify" replace />;
+  }
+
+  // Render protected child routes
+  return <Outlet key={user.id} />;
+};
+
+export default ProtectedRoute;
