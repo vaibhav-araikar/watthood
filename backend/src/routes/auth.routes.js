@@ -16,6 +16,7 @@ import {
 
 import {
   getProfile,
+  updateProfile,
   getUserPermissions,
 } from "../controllers/profile.controller.js";
 
@@ -36,6 +37,7 @@ import {
   forgotPasswordLimiter,
   resetPasswordLimiter,
   sessionManagementLimiter,
+  profileUpdateLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -97,6 +99,16 @@ router.post(
 
 // Get authenticated user profile
 router.get("/me", authenticate, getProfile);
+
+// Update authenticated user profile
+router.patch(
+  "/me",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  profileUpdateLimiter,
+  updateProfile,
+);
 
 // Get verified account permissions
 router.get(

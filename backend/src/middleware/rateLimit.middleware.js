@@ -149,3 +149,21 @@ export const sessionManagementLimiter = rateLimit({
     message: "Too many session requests. Please try again later",
   },
 });
+
+// Limit profile updates per authenticated account
+export const profileUpdateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 10,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many profile updates. Please try again later.",
+  },
+});
