@@ -1,0 +1,345 @@
+﻿/* Account security page */
+.wh-security-page {
+  width: 100%;
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid #2b4034;
+  border-radius: 18px;
+  background: #14221b;
+  color: #ffffff;
+}
+
+/* Security page header */
+.wh-security-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.wh-security-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: #203229;
+  color: #38e88a;
+}
+
+.wh-security-header h2 {
+  margin: 0 0 5px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.wh-security-page p {
+  margin: 0;
+  color: #a0b3a8;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.wh-security-divider {
+  height: 1px;
+  margin: 24px 0;
+  background: #2b4034;
+}
+
+/* Change password heading */
+.wh-security-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wh-security-section-heading > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: #38e88a;
+}
+
+.wh-security-section-heading h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* Password form */
+.wh-security-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 600px;
+}
+
+.wh-security-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wh-security-field > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wh-security-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid #2b4034;
+  border-radius: 10px;
+  background: #19271f;
+  color: #a0b3a8;
+  transition: border-color 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.wh-security-input:focus-within {
+  border-color: #38e88a;
+  box-shadow: 0 0 0 3px rgba(56, 232, 138, 0.08);
+}
+
+.wh-security-input.has-error {
+  border-color: #f87171;
+}
+
+.wh-security-input > svg {
+  flex-shrink: 0;
+}
+
+.wh-security-input input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.wh-security-input input::placeholder {
+  color: #809287;
+}
+
+.wh-security-input button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 38px;
+  border: none;
+  background: transparent;
+  color: #a0b3a8;
+  cursor: pointer;
+}
+
+.wh-security-input button:hover {
+  color: #38e88a;
+}
+
+.wh-security-input button:focus-visible,
+.wh-security-actions button:focus-visible {
+  outline: 2px solid #38e88a;
+  outline-offset: 3px;
+}
+
+.wh-security-field-error {
+  color: #fca5a5;
+  font-size: 12px;
+}
+
+/* Password length indicator */
+.wh-password-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -10px;
+}
+
+.wh-password-strength-bars {
+  display: flex;
+  gap: 6px;
+}
+
+.wh-password-strength-bars > span {
+  flex: 1;
+  height: 5px;
+  border-radius: 10px;
+  background: #2b4034;
+  transition: background 0.2s ease;
+}
+
+.wh-password-strength-bars .level-1 {
+  background: #f87171;
+}
+
+.wh-password-strength-bars .level-2 {
+  background: #fbbf24;
+}
+
+.wh-password-strength-bars .level-3 {
+  background: #92f5bc;
+}
+
+.wh-password-strength-bars .level-4 {
+  background: #38e88a;
+}
+
+.wh-password-strength > span {
+  color: #a0b3a8;
+  font-size: 12px;
+}
+
+/* Password requirements */
+.wh-password-requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #2b4034;
+  border-radius: 10px;
+  background: #101b17;
+}
+
+.wh-password-requirements > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a0b3a8;
+  font-size: 12px;
+}
+
+.wh-password-requirements > span.is-valid {
+  color: #38e88a;
+}
+
+.wh-password-requirements svg {
+  flex-shrink: 0;
+}
+
+/* Security information */
+.wh-security-notice,
+.wh-security-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid #2b4034;
+  border-radius: 10px;
+  background: #19271f;
+}
+
+.wh-security-notice > svg,
+.wh-security-feedback > svg {
+  flex-shrink: 0;
+  color: #38e88a;
+}
+
+.wh-security-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+
+.wh-security-feedback {
+  color: #a0b3a8;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Form actions */
+.wh-security-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #2b4034;
+}
+
+.wh-security-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 11px 19px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.wh-security-actions .wh-security-cancel {
+  border-color: #2b4034;
+  background: #19271f;
+  color: #ffffff;
+}
+
+.wh-security-cancel:not(:disabled):hover {
+  background: #203229;
+}
+
+.wh-security-save {
+  background: #38e88a;
+  color: #080d0b;
+}
+
+.wh-security-save:not(:disabled):hover {
+  background: #24c875;
+}
+
+.wh-security-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Responsive security page */
+@media (max-width: 600px) {
+  .wh-security-page {
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .wh-security-header h2 {
+    font-size: 20px;
+  }
+
+  .wh-security-form {
+    gap: 18px;
+  }
+
+  .wh-security-actions > button {
+    flex: 1;
+    padding: 10px;
+  }
+}
+
+@media (pointer: coarse) {
+  .wh-security-input button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-security-page *,
+  .wh-security-page *::before,
+  .wh-security-page *::after {
+    transition: none;
+    animation: none;
+  }
+}

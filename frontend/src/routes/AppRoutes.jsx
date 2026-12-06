@@ -3,6 +3,7 @@
 import AuthTestPage from "../pages/AuthTestPage.jsx";
 import FoundationPage from "../pages/FoundationPage";
 import NotFoundPage from "../pages/NotFoundPage";
+import SecurityPage from "../pages/account/SecurityPage.jsx";
 
 import AuthLayout from "../components/auth/AuthLayout.jsx";
 
@@ -41,29 +42,19 @@ const AppRoutes = () => {
       </Route>
 
       {/* Forgot password page */}
-      <Route
-        path="/forgot-password"
-        element={<ForgotPasswordPage />}
-      />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
       {/* Reset password page */}
-      <Route
-        path="/reset-password"
-        element={<ResetPasswordPage />}
-      />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Protected account settings routes */}
       <Route element={<ProtectedRoute />}>
         <Route path="/account" element={<AccountLayout />}>
-          <Route
-            index
-            element={<Navigate to="profile" replace />}
-          />
+          <Route index element={<Navigate to="profile" replace />} />
 
-          <Route
-            path="profile"
-            element={<ProfilePage />}
-          />
+          <Route path="profile" element={<ProfilePage />} />
+
+          <Route path="security" element={<SecurityPage />} />
         </Route>
       </Route>
 
