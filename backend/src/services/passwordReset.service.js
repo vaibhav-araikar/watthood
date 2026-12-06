@@ -19,6 +19,70 @@ import {
   getPasswordResetDeliveryMode,
 } from "./passwordResetDelivery.service.js";
 
+// Store password reset token using current account credentials
+export const storePasswordResetToken = async ({
+  userId,
+  email,
+  expectedPasswordHash,
+  tokenHash,
+  expiresAt,
+  requestedAt,
+}) => {
+  const cooldownTime = new Date(requestedAt.getTime() - RESET_REQUEST_COOLDOWN);
+
+  return await mongoose.connection.transaction(async (session) => {
+    // Prevent token creation using outdated account credentials
+    const currentUser = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        email,
+        passwordHash: expectedPasswordHash,
+        accountStatus: "active",
+        emailVerifiedAt: { $ne: null },
+      },
+      {
+        $inc: {
+          __v: 1,
+        },
+      },
+      {
+        session,
+        returnDocument: "after",
+      },
+    ).select("-passwordHash");
+
+    if (!currentUser) {
+      return null;
+    }
+
+    // Create or replace reset token after cooldown
+    await PasswordReset.findOneAndUpdate(
+      {
+        userId,
+        lastRequestedAt: { $lte: cooldownTime },
+      },
+      {
+        $set: {
+          userId,
+          email,
+          tokenHash,
+          expiresAt,
+          consumedAt: null,
+          lastRequestedAt: requestedAt,
+        },
+      },
+      {
+        session,
+        upsert: true,
+        returnDocument: "after",
+        runValidators: true,
+      },
+    );
+
+    return currentUser;
+  });
+};
+
 // Request a password reset token
 export const requestPasswordReset = async (email) => {
   // Find account with verified email
@@ -26,7 +90,7 @@ export const requestPasswordReset = async (email) => {
     email,
     accountStatus: "active",
     emailVerifiedAt: { $ne: null },
-  });
+  }).select("+passwordHash");
 
   if (!user || !getPasswordResetDeliveryMode(user)) {
     return;
@@ -34,36 +98,23 @@ export const requestPasswordReset = async (email) => {
 
   const now = new Date();
 
-  const cooldownTime = new Date(now.getTime() - RESET_REQUEST_COOLDOWN);
-
   // Generate a secure reset token
   const token = generateResetToken();
 
   const tokenHash = hashResetToken(token);
 
+  let currentUser;
+
   try {
     // Create or replace reset token after cooldown
-    await PasswordReset.findOneAndUpdate(
-      {
-        userId: user._id,
-        lastRequestedAt: { $lte: cooldownTime },
-      },
-      {
-        $set: {
-          userId: user._id,
-          email: user.email,
-          tokenHash,
-          expiresAt: getResetTokenExpiry(),
-          consumedAt: null,
-          lastRequestedAt: now,
-        },
-      },
-      {
-        upsert: true,
-        returnDocument: "after",
-        runValidators: true,
-      },
-    );
+    currentUser = await storePasswordResetToken({
+      userId: user._id,
+      email: user.email,
+      expectedPasswordHash: user.passwordHash,
+      tokenHash,
+      expiresAt: getResetTokenExpiry(),
+      requestedAt: now,
+    });
   } catch (error) {
     // Reject concurrent requests or requests during cooldown
     if (error.code === 11000) {
@@ -73,9 +124,14 @@ export const requestPasswordReset = async (email) => {
     throw error;
   }
 
+  // Reject outdated account credentials
+  if (!currentUser) {
+    return;
+  }
+
   // Deliver reset token after database operation
   try {
-    const isDelivered = await deliverPasswordResetToken(user, token);
+    const isDelivered = await deliverPasswordResetToken(currentUser, token);
 
     if (!isDelivered) {
       throw new Error("Password reset delivery failed");
@@ -84,7 +140,7 @@ export const requestPasswordReset = async (email) => {
     // Invalidate only the token whose delivery failed
     await PasswordReset.updateOne(
       {
-        userId: user._id,
+        userId: currentUser._id,
         tokenHash,
         consumedAt: null,
       },

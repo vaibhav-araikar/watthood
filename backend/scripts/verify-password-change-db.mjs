@@ -13,6 +13,13 @@ import { hashPassword, comparePassword } from "../src/utils/password.js";
 
 import { changeUserPassword } from "../src/services/changePassword.service.js";
 
+import { storePasswordResetToken } from "../src/services/passwordReset.service.js";
+
+import {
+  generateResetToken,
+  hashResetToken,
+} from "../src/utils/passwordReset.js";
+
 const mongoUri = process.env.WATTHOOD_TEST_MONGO_URI;
 
 // Generate an isolated temporary database name
@@ -125,6 +132,7 @@ test("Real password change transaction integration", async (t) => {
       }),
     });
 
+    // Test 1: Verify transaction rollback
     await t.test(
       "Rollback all changes after transaction failure",
       async (subtest) => {
@@ -174,6 +182,7 @@ test("Real password change transaction integration", async (t) => {
       },
     );
 
+    // Test 2: Verify successful password change
     await t.test("Commit successful password change", async () => {
       const result = await changeUserPassword(requestData);
 
@@ -217,6 +226,69 @@ test("Real password change transaction integration", async (t) => {
       console.log("Reset token invalidated");
       console.log("OTP challenge invalidated");
     });
+
+    // Test 3: Reject outdated recovery requests
+    await t.test("Reject stale password recovery token issuance", async () => {
+      const before = await readState();
+
+      const result = await storePasswordResetToken({
+        userId,
+        email: "transaction-test@example.com",
+        expectedPasswordHash: originalHash,
+        tokenHash: hashResetToken(generateResetToken()),
+        expiresAt,
+        requestedAt: new Date(),
+      });
+
+      assert.equal(result, null);
+
+      const after = await readState();
+
+      assert.deepEqual(after, before);
+
+      console.log("Stale password recovery request rejected");
+    });
+
+    // Test 4: Allow recovery using updated account credentials
+    await t.test(
+      "Allow fresh password recovery after password change",
+      async () => {
+        const state = await readState();
+
+        // Simulate elapsed recovery cooldown in test database
+        await PasswordReset.collection.updateOne(
+          { userId },
+          {
+            $set: {
+              lastRequestedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+            },
+          },
+        );
+
+        const tokenHash = hashResetToken(generateResetToken());
+
+        const result = await storePasswordResetToken({
+          userId,
+          email: "transaction-test@example.com",
+          expectedPasswordHash: state.user.passwordHash,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+          requestedAt: new Date(),
+        });
+
+        assert.ok(result);
+
+        const updated = await readState();
+
+        assert.equal(updated.resetToken.tokenHash, tokenHash);
+
+        assert.equal(updated.resetToken.consumedAt, null);
+
+        assert.equal(updated.user.passwordHash, state.user.passwordHash);
+
+        console.log("Fresh password recovery token issued successfully");
+      },
+    );
   } finally {
     try {
       // Delete only the temporary database created for this test
