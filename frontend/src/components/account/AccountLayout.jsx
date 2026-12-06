@@ -37,7 +37,7 @@ const navigationItems = [
     label: "Security",
     path: "/account/security",
     icon: ShieldCheck,
-    available: false,
+    available: true,
   },
   {
     label: "Active devices",
@@ -104,7 +104,11 @@ const AccountLayout = () => {
           <div className="wh-account-header-user">
             <span>{user.name}</span>
 
-            <ProfileAvatar name={user.name} size="small" />
+            <ProfileAvatar
+              name={user.name}
+              imageUrl={photo.imageUrl}
+              size="small"
+            />
           </div>
         </div>
       </header>
