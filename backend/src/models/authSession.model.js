@@ -49,6 +49,7 @@ const authSessionSchema = new mongoose.Schema(
         "logout_all",
         "token_reuse",
         "password_reset",
+        "password_change",
         "account_suspended",
         "rotation_limit",
       ],
