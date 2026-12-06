@@ -32,7 +32,7 @@ const AuthProvider = ({ children }) => {
 
     status: authState.status,
 
-    error: authState.error,
+    notice: authState.notice,
 
     isLoading: authState.status === "loading",
 

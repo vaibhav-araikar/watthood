@@ -23,6 +23,7 @@ let authState = {
   user: null,
   status: "loading",
   error: null,
+  notice: null,
 };
 
 const listeners = new Set();
@@ -79,19 +80,25 @@ const saveSession = (data) => {
     user: data.user,
     status: "authenticated",
     error: null,
+    notice: null,
   });
 
   return data.user;
 };
 
 // Remove authentication state from memory
-const clearSession = (status = "unauthenticated", error = null) => {
+const clearSession = (
+  status = "unauthenticated",
+  error = null,
+  notice = null,
+) => {
   accessToken = null;
 
   updateState({
     user: null,
     status,
     error,
+    notice,
   });
 };
 
@@ -313,7 +320,11 @@ export const changePassword = async (passwordData) => {
     }
 
     // Remove revoked access token and user state
-    clearSession();
+    clearSession(
+      "unauthenticated",
+      null,
+      "Password changed successfully. Please sign in again using your new password.",
+    );
 
     return response;
   });
