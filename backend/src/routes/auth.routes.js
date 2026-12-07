@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 
 import { register, login, refresh } from "../controllers/auth.controller.js";
 
@@ -175,31 +175,12 @@ router.get(
 );
 
 // Logout current browser
-router.post("/logout", requireTrustedOrigin, sessionManagementLimiter, logout);
-
-// Logout all devices
 router.post(
-  "/logout-all",
+  "/logout",
   requireTrustedOrigin,
   sessionManagementLimiter,
-  authenticate,
-  logoutAll,
+  logout,
 );
-
-// Get active login sessions
-router.get("/sessions", sessionManagementLimiter, authenticate, listSessions);
-
-// Revoke a particular login session
-router.delete(
-  "/sessions/:sessionId",
-  requireTrustedOrigin,
-  sessionManagementLimiter,
-  authenticate,
-  revokeSession,
-);
-
-// Logout current browser
-router.post("/logout", requireTrustedOrigin, sessionManagementLimiter, logout);
 
 // Logout all devices
 router.post(
