@@ -21,6 +21,12 @@ import {
   logoutOtherDeviceSessions,
 } from "../services/deviceSession.service.js";
 
+import {
+  getNotificationPreferences,
+  updateNotificationPreferences,
+  resetNotificationPreferences,
+} from "../services/notificationPreference.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -400,5 +406,80 @@ export const signOutOtherDevices = async (currentSessionId) => {
     }
 
     return response;
+  });
+};
+
+// Validate notification preference API responses
+const readNotificationPreferences = (response) => {
+  const preferences = response?.data?.preferences;
+
+  const supportedGroups = {
+    channels: ["inApp", "email", "push"],
+
+    categories: [
+      "bookingUpdates",
+      "chargingUpdates",
+      "nearbyChargingOpportunities",
+      "paymentUpdates",
+      "offersAndPromotions",
+      "productUpdates",
+    ],
+  };
+
+  if (response?.success !== true || !preferences) {
+    throw new Error("Invalid notification preference response");
+  }
+
+  const result = {};
+
+  for (const group of Object.keys(supportedGroups)) {
+    result[group] = {};
+
+    for (const key of supportedGroups[group]) {
+      const value = preferences[group]?.[key];
+
+      if (typeof value !== "boolean") {
+        throw new Error("Invalid notification preference response");
+      }
+
+      result[group][key] = value;
+    }
+  }
+
+  return {
+    ...result,
+
+    updatedAt: preferences.updatedAt ?? null,
+  };
+};
+
+// Retrieve notification preferences using authenticated requests
+export const loadNotificationPreferences = async (signal) => {
+  return runAuthenticatedRequest(
+    async (token) => {
+      const response = await getNotificationPreferences(token, signal);
+
+      return readNotificationPreferences(response);
+    },
+    true,
+    signal,
+  );
+};
+
+// Save selected notification preferences
+export const saveNotificationPreferences = async (preferences) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await updateNotificationPreferences(token, preferences);
+
+    return readNotificationPreferences(response);
+  });
+};
+
+// Restore default notification preferences
+export const restoreNotificationDefaults = async () => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await resetNotificationPreferences(token);
+
+    return readNotificationPreferences(response);
   });
 };

@@ -21,6 +21,8 @@ import AccountLayout from "../components/account/AccountLayout.jsx";
 
 import ProfilePage from "../pages/account/ProfilePage.jsx";
 
+import NotificationPreferencesRoute from "../pages/account/NotificationPreferencesRoute.jsx";
+
 const AppRoutes = () => {
   return (
     <Routes>

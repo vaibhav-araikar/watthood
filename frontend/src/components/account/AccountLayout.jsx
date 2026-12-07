@@ -49,7 +49,7 @@ const navigationItems = [
     label: "Notifications",
     path: "/account/notifications",
     icon: Bell,
-    available: false,
+    available: true,
   },
   {
     label: "Preferences",
