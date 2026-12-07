@@ -150,3 +150,86 @@ export const logoutAllSessions = async (userId, currentSessionId) => {
     return result.modifiedCount;
   });
 };
+
+// Revoke all other active sessions while preserving current session
+export const logoutOtherSessions = async (userId, currentSessionId) => {
+  if (!isValidSessionId(currentSessionId)) {
+    return null;
+  }
+
+  const invalidSessionError = new Error("Current session is no longer active");
+
+  try {
+    return await mongoose.connection.transaction(async (session) => {
+      // Coordinate with concurrent login and password changes
+      const userResult = await User.updateOne(
+        {
+          _id: userId,
+          accountStatus: "active",
+          emailVerifiedAt: { $ne: null },
+        },
+        {
+          $inc: {
+            __v: 1,
+          },
+        },
+        { session },
+      );
+
+      if (userResult.modifiedCount !== 1) {
+        return null;
+      }
+
+      const now = new Date();
+
+      // Verify and lock the current authentication session
+      const currentSessionResult = await AuthSession.updateOne(
+        {
+          _id: currentSessionId,
+          userId,
+          revokedAt: null,
+          expiresAt: { $gt: now },
+        },
+        {
+          $inc: {
+            __v: 1,
+          },
+        },
+        { session },
+      );
+
+      // Abort transaction if current session is invalid
+      if (currentSessionResult.modifiedCount !== 1) {
+        throw invalidSessionError;
+      }
+
+      // Revoke all active sessions except the current session
+      const result = await AuthSession.updateMany(
+        {
+          userId,
+          _id: { $ne: currentSessionId },
+          revokedAt: null,
+          expiresAt: { $gt: now },
+        },
+        {
+          $set: {
+            revokedAt: now,
+            revokeReason: "logout_all",
+          },
+        },
+        {
+          session,
+          runValidators: true,
+        },
+      );
+
+      return result.modifiedCount;
+    });
+  } catch (error) {
+    if (error === invalidSessionError) {
+      return null;
+    }
+
+    throw error;
+  }
+};

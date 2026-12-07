@@ -32,6 +32,7 @@ import {
 import {
   logout,
   logoutAll,
+  logoutOthers,
   listSessions,
   revokeSession,
 } from "../controllers/deviceSession.controller.js";
@@ -207,6 +208,16 @@ router.post(
   sessionManagementLimiter,
   authenticate,
   logoutAll,
+);
+
+// Logout all other devices
+router.post(
+  "/logout-others",
+  requireTrustedOrigin,
+  sessionManagementLimiter,
+  authenticate,
+  requireVerifiedAccount,
+  logoutOthers,
 );
 
 // Get active login sessions

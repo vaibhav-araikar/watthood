@@ -4,6 +4,7 @@ import {
   getActiveSessions,
   revokeDeviceSession,
   logoutAllSessions,
+  logoutOtherSessions,
 } from "../services/deviceSession.service.js";
 
 import { REFRESH_COOKIE_NAME, clearRefreshCookie } from "../utils/cookies.js";
@@ -122,6 +123,40 @@ export const revokeSession = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Session revoked successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Handle logout from all other devices
+export const logoutOthers = async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+
+    // Revoke other sessions belonging to authenticated user
+    const revokedCount = await logoutOtherSessions(
+      req.auth.userId,
+      req.auth.sessionId,
+    );
+
+    if (revokedCount === null) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired or revoked",
+      });
+    }
+
+    // Preserve current browser refresh token
+    return res.status(200).json({
+      success: true,
+      message:
+        revokedCount === 0
+          ? "No other active sessions found"
+          : "Logged out from all other devices",
+      data: {
+        revokedSessions: revokedCount,
+      },
     });
   } catch (error) {
     next(error);
