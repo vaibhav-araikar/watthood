@@ -4,6 +4,7 @@ import User from "../models/user.model.js";
 import AuthSession from "../models/authSession.model.js";
 
 import { getSessionId, hashRefreshToken } from "../utils/refreshToken.js";
+import { getDeviceInfo } from "../utils/deviceInfo.js";
 
 // Validate authentication session ID
 export const isValidSessionId = (sessionId) => {
@@ -16,6 +17,8 @@ export const formatSession = (session, currentSessionId) => {
     id: session._id.toString(),
 
     userAgent: session.userAgent,
+
+    device: getDeviceInfo(session.userAgent),
 
     createdAt: session.createdAt,
 
