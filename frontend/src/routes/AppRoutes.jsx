@@ -4,6 +4,7 @@ import AuthTestPage from "../pages/AuthTestPage.jsx";
 import FoundationPage from "../pages/FoundationPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import SecurityPage from "../pages/account/SecurityPage.jsx";
+import DevicesPage from "../pages/account/DevicesPage.jsx";
 
 import AuthLayout from "../components/auth/AuthLayout.jsx";
 
@@ -55,6 +56,8 @@ const AppRoutes = () => {
           <Route path="profile" element={<ProfilePage />} />
 
           <Route path="security" element={<SecurityPage />} />
+
+          <Route path="devices" element={<DevicesPage />} />
         </Route>
       </Route>
 

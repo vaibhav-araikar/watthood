@@ -15,6 +15,12 @@ import {
 
 import { changeAccountPassword } from "../services/security.service.js";
 
+import {
+  getDeviceSessions,
+  revokeDeviceSession,
+  logoutOtherDeviceSessions,
+} from "../services/deviceSession.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -325,6 +331,73 @@ export const changePassword = async (passwordData) => {
       null,
       "Password changed successfully. Please sign in again using your new password.",
     );
+
+    return response;
+  });
+};
+
+// Retrieve active authentication sessions
+export const loadDeviceSessions = async (signal) => {
+  return runAuthenticatedRequest(
+    async (token) => {
+      const response = await getDeviceSessions(token, signal);
+
+      if (
+        response?.success !== true ||
+        !Array.isArray(response?.data?.sessions)
+      ) {
+        throw new Error("Invalid device session response");
+      }
+
+      return response.data.sessions;
+    },
+    true,
+    signal,
+  );
+};
+
+// Prevent device actions if the browser session has changed
+const assertCurrentDeviceSession = (token, expectedSessionId) => {
+  const payload = JSON.parse(
+    atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+  );
+
+  if (!expectedSessionId || payload.sid !== expectedSessionId) {
+    throw new Error(
+      "Authentication session changed. Refresh your devices and try again.",
+    );
+  }
+};
+
+// Sign out an individual device
+export const signOutDevice = async (sessionId, currentSessionId) => {
+  if (!sessionId || sessionId === currentSessionId) {
+    throw new Error("Use the regular sign-out option for your current device");
+  }
+
+  return runAuthenticatedRequest(async (token) => {
+    assertCurrentDeviceSession(token, currentSessionId);
+
+    const response = await revokeDeviceSession(token, sessionId);
+
+    if (response?.success !== true) {
+      throw new Error("Unable to revoke device session");
+    }
+
+    return response;
+  });
+};
+
+// Sign out all other devices
+export const signOutOtherDevices = async (currentSessionId) => {
+  return runAuthenticatedRequest(async (token) => {
+    assertCurrentDeviceSession(token, currentSessionId);
+
+    const response = await logoutOtherDeviceSessions(token);
+
+    if (response?.success !== true) {
+      throw new Error("Unable to revoke other sessions");
+    }
 
     return response;
   });

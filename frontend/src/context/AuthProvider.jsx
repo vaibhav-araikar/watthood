@@ -14,6 +14,9 @@ import {
   loadProfilePhoto,
   removeProfilePhoto,
   changePassword,
+  loadDeviceSessions,
+  signOutDevice,
+  signOutOtherDevices,
 } from "../utils/authStore.js";
 
 // Provide authentication state throughout application
@@ -31,6 +34,8 @@ const AuthProvider = ({ children }) => {
     user: authState.user,
 
     status: authState.status,
+
+    error: authState.error,
 
     notice: authState.notice,
 
@@ -57,6 +62,12 @@ const AuthProvider = ({ children }) => {
     removeProfilePhoto,
 
     changePassword,
+
+    loadDeviceSessions,
+
+    signOutDevice,
+
+    signOutOtherDevices,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

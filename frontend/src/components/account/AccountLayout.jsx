@@ -43,7 +43,7 @@ const navigationItems = [
     label: "Active devices",
     path: "/account/devices",
     icon: Smartphone,
-    available: false,
+    available: true,
   },
   {
     label: "Notifications",
