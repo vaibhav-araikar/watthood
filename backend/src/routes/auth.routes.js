@@ -197,4 +197,35 @@ router.delete(
   revokeSession,
 );
 
+// Logout current browser
+router.post("/logout", requireTrustedOrigin, sessionManagementLimiter, logout);
+
+// Logout all devices
+router.post(
+  "/logout-all",
+  requireTrustedOrigin,
+  sessionManagementLimiter,
+  authenticate,
+  logoutAll,
+);
+
+// Get active login sessions
+router.get(
+  "/sessions",
+  sessionManagementLimiter,
+  authenticate,
+  requireVerifiedAccount,
+  listSessions,
+);
+
+// Revoke a particular login session
+router.delete(
+  "/sessions/:sessionId",
+  requireTrustedOrigin,
+  sessionManagementLimiter,
+  authenticate,
+  requireVerifiedAccount,
+  revokeSession,
+);
+
 export default router;
