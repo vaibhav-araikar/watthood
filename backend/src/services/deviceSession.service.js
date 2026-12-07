@@ -60,16 +60,38 @@ export const logoutCurrentSession = async (refreshToken) => {
 };
 
 // Get active sessions belonging to authenticated user
+// Get active sessions belonging to authenticated user
 export const getActiveSessions = async (userId, currentSessionId) => {
-  const sessions = await AuthSession.find({
+  const now = new Date();
+
+  const activeSessionFilter = {
     userId,
     revokedAt: null,
-    expiresAt: { $gt: new Date() },
+    expiresAt: { $gt: now },
+  };
+
+  // Retrieve current authentication session first
+  const currentSession = await AuthSession.findOne({
+    ...activeSessionFilter,
+    _id: currentSessionId,
+  })
+    .select("_id userAgent createdAt lastUsedAt expiresAt")
+    .lean();
+
+  // Retrieve remaining active sessions
+  const otherSessions = await AuthSession.find({
+    ...activeSessionFilter,
+    _id: { $ne: currentSessionId },
   })
     .select("_id userAgent createdAt lastUsedAt expiresAt")
     .sort({ lastUsedAt: -1, _id: -1 })
-    .limit(100)
+    .limit(currentSession ? 99 : 100)
     .lean();
+
+  // Always prioritize the current authentication session
+  const sessions = currentSession
+    ? [currentSession, ...otherSessions]
+    : otherSessions;
 
   return sessions.map((session) => formatSession(session, currentSessionId));
 };

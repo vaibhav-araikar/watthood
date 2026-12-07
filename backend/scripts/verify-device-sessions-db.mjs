@@ -13,9 +13,7 @@ import {
   logoutOtherSessions,
 } from "../src/services/deviceSession.service.js";
 
-import {
-  refreshSession,
-} from "../src/services/session.service.js";
+import { refreshSession } from "../src/services/session.service.js";
 
 import {
   generateRefreshToken,
@@ -29,10 +27,7 @@ const databaseName =
   "watthood_test_" + randomUUID().replaceAll("-", "").slice(0, 24);
 
 test("Real device session database integration", async (t) => {
-  assert.ok(
-    mongoUri,
-    "WATTHOOD_TEST_MONGO_URI is required",
-  );
+  assert.ok(mongoUri, "WATTHOOD_TEST_MONGO_URI is required");
 
   try {
     // Connect only to the isolated test database
@@ -43,10 +38,7 @@ test("Real device session database integration", async (t) => {
       serverSelectionTimeoutMS: 10000,
     });
 
-    assert.equal(
-      mongoose.connection.name,
-      databaseName,
-    );
+    assert.equal(mongoose.connection.name, databaseName);
 
     console.log("Connected to isolated test database");
 
@@ -56,9 +48,7 @@ test("Real device session database integration", async (t) => {
 
     const now = new Date();
 
-    const expiresAt = new Date(
-      Date.now() + 60 * 60 * 1000,
-    );
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     // Seed two independent verified test accounts
     await User.collection.insertMany([
@@ -87,21 +77,15 @@ test("Real device session database integration", async (t) => {
     ]);
 
     // Create an isolated authentication session
-    const seedSession = async (
-      userId,
-      options = {},
-    ) => {
+    const seedSession = async (userId, options = {}) => {
       const sessionId = new mongoose.Types.ObjectId();
 
-      const refreshToken = generateRefreshToken(
-        sessionId,
-      );
+      const refreshToken = generateRefreshToken(sessionId);
 
       await AuthSession.collection.insertOne({
         _id: sessionId,
         userId,
-        refreshTokenHash:
-          hashRefreshToken(refreshToken),
+        refreshTokenHash: hashRefreshToken(refreshToken),
         usedTokenHashes: [],
         userAgent:
           "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0.0.0 Safari/537.36",
@@ -130,9 +114,7 @@ test("Real device session database integration", async (t) => {
 
     // Seed expired session
     const sessionD = await seedSession(userIdA, {
-      expiresAt: new Date(
-        Date.now() - 60 * 1000,
-      ),
+      expiresAt: new Date(Date.now() - 60 * 1000),
     });
 
     // Seed previously revoked session
@@ -153,10 +135,7 @@ test("Real device session database integration", async (t) => {
 
     // Retrieve complete database state
     const readState = async () => ({
-      users: await User.collection
-        .find({})
-        .sort({ _id: 1 })
-        .toArray(),
+      users: await User.collection.find({}).sort({ _id: 1 }).toArray(),
 
       sessions: await AuthSession.collection
         .find({})
@@ -165,99 +144,58 @@ test("Real device session database integration", async (t) => {
     });
 
     // Test 1: List only active sessions belonging to the user
-    await t.test(
-      "List only owned active sessions",
-      async () => {
-        const sessions = await getActiveSessions(
-          userIdA.toString(),
-          sessionA.id,
-        );
+    await t.test("List only owned active sessions", async () => {
+      const sessions = await getActiveSessions(userIdA.toString(), sessionA.id);
 
-        const actualIds = sessions
-          .map((session) => session.id)
-          .sort();
+      const actualIds = sessions.map((session) => session.id).sort();
 
-        const expectedIds = [
-          sessionA.id,
-          sessionB.id,
-          sessionC.id,
-        ].sort();
+      const expectedIds = [sessionA.id, sessionB.id, sessionC.id].sort();
 
-        assert.deepEqual(
-          actualIds,
-          expectedIds,
-        );
+      assert.deepEqual(actualIds, expectedIds);
 
-        const currentSessions = sessions.filter(
-          (session) => session.isCurrent,
-        );
+      const currentSessions = sessions.filter((session) => session.isCurrent);
 
-        assert.equal(currentSessions.length, 1);
+      assert.equal(currentSessions.length, 1);
 
-        assert.equal(
-          currentSessions[0].id,
-          sessionA.id,
-        );
+      assert.equal(currentSessions[0].id, sessionA.id);
 
-        // Verify private authentication credentials are excluded
-        for (const session of sessions) {
-          assert.equal(
-            Object.hasOwn(
-              session,
-              "refreshTokenHash",
-            ),
-            false,
-          );
+      // Verify private authentication credentials are excluded
+      for (const session of sessions) {
+        assert.equal(Object.hasOwn(session, "refreshTokenHash"), false);
 
-          assert.equal(
-            Object.hasOwn(
-              session,
-              "usedTokenHashes",
-            ),
-            false,
-          );
+        assert.equal(Object.hasOwn(session, "usedTokenHashes"), false);
 
-          assert.equal(
-            session.device.browser,
-            "Chrome",
-          );
-        }
+        assert.equal(session.device.browser, "Chrome");
+      }
 
-        console.log("Session ownership verified");
-        console.log("Current session identified");
-        console.log("Expired and revoked sessions excluded");
-        console.log("Private token hashes excluded");
-      },
-    );
+      console.log("Session ownership verified");
+      console.log("Current session identified");
+      console.log("Expired and revoked sessions excluded");
+      console.log("Private token hashes excluded");
+    });
 
     // Test 2: Reject unauthorized and invalid revocations
-    await t.test(
-      "Reject foreign expired and revoked sessions",
-      async () => {
-        const before = await readState();
+    await t.test("Reject foreign expired and revoked sessions", async () => {
+      const before = await readState();
 
-        for (const sessionId of [
-          sessionF.id,
-          sessionD.id,
-          sessionE.id,
-          "invalid-session-id",
-        ]) {
-          const result = await revokeDeviceSession(
-            userIdA.toString(),
-            sessionId,
-          );
+      for (const sessionId of [
+        sessionF.id,
+        sessionD.id,
+        sessionE.id,
+        "invalid-session-id",
+      ]) {
+        const result = await revokeDeviceSession(userIdA.toString(), sessionId);
 
-          assert.equal(result, false);
-        }
+        assert.equal(result, false);
+      }
 
-        const after = await readState();
+      const after = await readState();
 
-        assert.deepEqual(after, before);
+      assert.deepEqual(after, before);
 
-        console.log("Cross-account revocation blocked");
-        console.log("Invalid session revocation blocked");
-      },
-    );
+      console.log("Cross-account revocation blocked");
+      console.log("Invalid session revocation blocked");
+    });
 
     // Test 3: Revoke an individual authentication session
     await t.test(
@@ -270,29 +208,18 @@ test("Real device session database integration", async (t) => {
 
         assert.equal(result, true);
 
-        const revoked = await readSession(
-          sessionB.id,
-        );
+        const revoked = await readSession(sessionB.id);
 
-        assert.ok(
-          revoked.revokedAt instanceof Date,
-        );
+        assert.ok(revoked.revokedAt instanceof Date);
 
-        assert.equal(
-          revoked.revokeReason,
-          "logout",
-        );
+        assert.equal(revoked.revokeReason, "logout");
 
-        const current = await readSession(
-          sessionA.id,
-        );
+        const current = await readSession(sessionA.id);
 
         assert.equal(current.revokedAt, null);
 
         // Reject refresh attempts from revoked session
-        const refreshed = await refreshSession(
-          sessionB.refreshToken,
-        );
+        const refreshed = await refreshSession(sessionB.refreshToken);
 
         assert.equal(refreshed, null);
 
@@ -308,34 +235,22 @@ test("Real device session database integration", async (t) => {
       async (subtest) => {
         const before = await readState();
 
-        const originalUpdateMany =
-          AuthSession.updateMany;
+        const originalUpdateMany = AuthSession.updateMany;
 
         // Execute real update and then simulate failure
         const mockedUpdate = subtest.mock.method(
           AuthSession,
           "updateMany",
           async function (filter, update, options) {
-            await originalUpdateMany.call(
-              this,
-              filter,
-              update,
-              options,
-            );
+            await originalUpdateMany.call(this, filter, update, options);
 
-            throw new Error(
-              "Simulated bulk revocation failure",
-            );
+            throw new Error("Simulated bulk revocation failure");
           },
         );
 
         try {
           await assert.rejects(
-            () =>
-              logoutOtherSessions(
-                userIdA.toString(),
-                sessionA.id,
-              ),
+            () => logoutOtherSessions(userIdA.toString(), sessionA.id),
             /Simulated bulk revocation failure/,
           );
         } finally {
@@ -382,125 +297,131 @@ test("Real device session database integration", async (t) => {
     );
 
     // Test 6: Revoke other sessions and preserve current device
+    await t.test("Revoke all other active sessions safely", async () => {
+      // Seed another active session for bulk revocation
+      const sessionG = await seedSession(userIdA);
+
+      const expiredBefore = await readSession(sessionD.id);
+
+      const revokedBefore = await readSession(sessionE.id);
+
+      const foreignBefore = await readSession(sessionF.id);
+
+      const individuallyRevokedBefore = await readSession(sessionB.id);
+
+      const result = await logoutOtherSessions(userIdA.toString(), sessionA.id);
+
+      assert.equal(result, 2);
+
+      // Verify both other active sessions were revoked
+      for (const session of [sessionC, sessionG]) {
+        const revoked = await readSession(session.id);
+
+        assert.ok(revoked.revokedAt instanceof Date);
+
+        assert.equal(revoked.revokeReason, "logout_all");
+
+        assert.equal(await refreshSession(session.refreshToken), null);
+      }
+
+      // Verify current session remains active
+      const current = await readSession(sessionA.id);
+
+      assert.equal(current.revokedAt, null);
+
+      // Verify unrelated sessions remain unchanged
+      assert.deepEqual(await readSession(sessionD.id), expiredBefore);
+
+      assert.deepEqual(await readSession(sessionE.id), revokedBefore);
+
+      assert.deepEqual(await readSession(sessionF.id), foreignBefore);
+
+      assert.deepEqual(
+        await readSession(sessionB.id),
+        individuallyRevokedBefore,
+      );
+
+      // Verify only current session remains in active list
+      const remainingSessions = await getActiveSessions(
+        userIdA.toString(),
+        sessionA.id,
+      );
+
+      assert.equal(remainingSessions.length, 1);
+
+      assert.equal(remainingSessions[0].id, sessionA.id);
+
+      assert.equal(remainingSessions[0].isCurrent, true);
+
+      // Verify repeated bulk logout is harmless
+      const repeated = await logoutOtherSessions(
+        userIdA.toString(),
+        sessionA.id,
+      );
+
+      assert.equal(repeated, 0);
+
+      console.log("All other active sessions revoked");
+      console.log("Current session preserved");
+      console.log("Foreign account protected");
+      console.log("Expired sessions unchanged");
+      console.log("Previously revoked sessions unchanged");
+      console.log("Bulk-revoked refresh tokens rejected");
+      console.log("Repeated bulk logout verified");
+    });
+
+    // Test 7: Preserve current session when listing limit is reached
     await t.test(
-      "Revoke all other active sessions safely",
+      "Prioritize current session when more than 100 sessions exist",
       async () => {
-        // Seed another active session for bulk revocation
-        const sessionG = await seedSession(userIdA);
-
-        const expiredBefore = await readSession(
-          sessionD.id,
+        // Make current session older than other sessions
+        await AuthSession.collection.updateOne(
+          {
+            _id: new mongoose.Types.ObjectId(sessionA.id),
+          },
+          {
+            $set: {
+              lastUsedAt: new Date(Date.now() - 60 * 60 * 1000),
+            },
+          },
         );
 
-        const revokedBefore = await readSession(
-          sessionE.id,
-        );
+        // Generate 100 additional active sessions
+        const additionalSessions = Array.from({ length: 100 }, () => ({
+          _id: new mongoose.Types.ObjectId(),
+          userId: userIdA,
+          refreshTokenHash: randomUUID(),
+          usedTokenHashes: [],
+          userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0.0.0",
+          createdAt: new Date(),
+          lastUsedAt: new Date(),
+          updatedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          revokedAt: null,
+          revokeReason: null,
+          __v: 0,
+        }));
 
-        const foreignBefore = await readSession(
-          sessionF.id,
-        );
+        await AuthSession.collection.insertMany(additionalSessions);
 
-        const individuallyRevokedBefore =
-          await readSession(sessionB.id);
-
-        const result = await logoutOtherSessions(
+        const sessions = await getActiveSessions(
           userIdA.toString(),
           sessionA.id,
         );
 
-        assert.equal(result, 2);
+        // Verify maximum response size
+        assert.equal(sessions.length, 100);
 
-        // Verify both other active sessions were revoked
-        for (const session of [
-          sessionC,
-          sessionG,
-        ]) {
-          const revoked = await readSession(
-            session.id,
-          );
+        // Verify current session is always first
+        assert.equal(sessions[0].id, sessionA.id);
 
-          assert.ok(
-            revoked.revokedAt instanceof Date,
-          );
+        assert.equal(sessions[0].isCurrent, true);
 
-          assert.equal(
-            revoked.revokeReason,
-            "logout_all",
-          );
+        // Verify exactly one current session
+        assert.equal(sessions.filter((session) => session.isCurrent).length, 1);
 
-          assert.equal(
-            await refreshSession(
-              session.refreshToken,
-            ),
-            null,
-          );
-        }
-
-        // Verify current session remains active
-        const current = await readSession(
-          sessionA.id,
-        );
-
-        assert.equal(current.revokedAt, null);
-
-        // Verify unrelated sessions remain unchanged
-        assert.deepEqual(
-          await readSession(sessionD.id),
-          expiredBefore,
-        );
-
-        assert.deepEqual(
-          await readSession(sessionE.id),
-          revokedBefore,
-        );
-
-        assert.deepEqual(
-          await readSession(sessionF.id),
-          foreignBefore,
-        );
-
-        assert.deepEqual(
-          await readSession(sessionB.id),
-          individuallyRevokedBefore,
-        );
-
-        // Verify only current session remains in active list
-        const remainingSessions =
-          await getActiveSessions(
-            userIdA.toString(),
-            sessionA.id,
-          );
-
-        assert.equal(
-          remainingSessions.length,
-          1,
-        );
-
-        assert.equal(
-          remainingSessions[0].id,
-          sessionA.id,
-        );
-
-        assert.equal(
-          remainingSessions[0].isCurrent,
-          true,
-        );
-
-        // Verify repeated bulk logout is harmless
-        const repeated = await logoutOtherSessions(
-          userIdA.toString(),
-          sessionA.id,
-        );
-
-        assert.equal(repeated, 0);
-
-        console.log("All other active sessions revoked");
-        console.log("Current session preserved");
-        console.log("Foreign account protected");
-        console.log("Expired sessions unchanged");
-        console.log("Previously revoked sessions unchanged");
-        console.log("Bulk-revoked refresh tokens rejected");
-        console.log("Repeated bulk logout verified");
+        console.log("Session listing limit verified");
+        console.log("Current session priority verified");
       },
     );
   } finally {
@@ -513,9 +434,7 @@ test("Real device session database integration", async (t) => {
       ) {
         await mongoose.connection.dropDatabase();
 
-        console.log(
-          "Temporary test database removed",
-        );
+        console.log("Temporary test database removed");
       }
     } finally {
       await mongoose.disconnect();
