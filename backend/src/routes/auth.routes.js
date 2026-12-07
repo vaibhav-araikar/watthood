@@ -228,7 +228,7 @@ router.get(
   "/notification-preferences",
   authenticate,
   requireVerifiedAccount,
-  sessionManagementLimiter,
+  notificationPreferenceReadLimiter,
   getPreferences,
 );
 
@@ -238,7 +238,7 @@ router.patch(
   requireTrustedOrigin,
   authenticate,
   requireVerifiedAccount,
-  sessionManagementLimiter,
+  notificationPreferenceUpdateLimiter,
   updatePreferences,
 );
 
@@ -248,7 +248,7 @@ router.post(
   requireTrustedOrigin,
   authenticate,
   requireVerifiedAccount,
-  sessionManagementLimiter,
+  notificationPreferenceUpdateLimiter,
   resetPreferences,
 );
 
