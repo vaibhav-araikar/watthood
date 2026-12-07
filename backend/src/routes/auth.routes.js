@@ -51,6 +51,8 @@ import {
   profileImageUpdateLimiter,
   profileImageReadLimiter,
   changePasswordLimiter,
+  notificationPreferenceReadLimiter,
+  notificationPreferenceUpdateLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -60,6 +62,12 @@ import {
   requireVerifiedAccount,
   requireRoles,
 } from "../middleware/auth.middleware.js";
+
+import {
+  getPreferences,
+  updatePreferences,
+  resetPreferences,
+} from "../controllers/notificationPreference.controller.js";
 
 const router = express.Router();
 
@@ -175,12 +183,7 @@ router.get(
 );
 
 // Logout current browser
-router.post(
-  "/logout",
-  requireTrustedOrigin,
-  sessionManagementLimiter,
-  logout,
-);
+router.post("/logout", requireTrustedOrigin, sessionManagementLimiter, logout);
 
 // Logout all devices
 router.post(
@@ -218,6 +221,35 @@ router.delete(
   authenticate,
   requireVerifiedAccount,
   revokeSession,
+);
+
+// Get authenticated user's notification preferences
+router.get(
+  "/notification-preferences",
+  authenticate,
+  requireVerifiedAccount,
+  sessionManagementLimiter,
+  getPreferences,
+);
+
+// Update authenticated user's notification preferences
+router.patch(
+  "/notification-preferences",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  sessionManagementLimiter,
+  updatePreferences,
+);
+
+// Restore authenticated user's default notification preferences
+router.post(
+  "/notification-preferences/reset",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  sessionManagementLimiter,
+  resetPreferences,
 );
 
 export default router;

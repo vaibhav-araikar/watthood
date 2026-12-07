@@ -223,3 +223,41 @@ export const changePasswordLimiter = rateLimit({
       "Too many password change attempts. Please try again after 15 minutes.",
   },
 });
+
+// Limit notification preference retrieval per authenticated account
+export const notificationPreferenceReadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 60,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message:
+      "Too many notification preference requests. Please try again later.",
+  },
+});
+
+// Limit notification preference updates per authenticated account
+export const notificationPreferenceUpdateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 20,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message:
+      "Too many notification preference updates. Please try again later.",
+  },
+});

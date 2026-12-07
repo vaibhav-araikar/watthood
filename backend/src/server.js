@@ -4,6 +4,7 @@ import User from "./models/user.model.js";
 import { getAccessTokenSecret } from "./utils/jwt.js";
 import AuthSession from "./models/authSession.model.js";
 import PasswordReset from "./models/passwordReset.model.js";
+import NotificationPreference from "./models/notificationPreference.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -40,6 +41,11 @@ const startServer = async () => {
 
       console.log("Password reset indexes initialized successfully");
     }
+
+    // Ensure notification preference indexes exist before accepting requests
+    await NotificationPreference.createIndexes();
+
+    console.log("Notification preference indexes initialized successfully");
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);
