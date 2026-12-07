@@ -1,20 +1,15 @@
-﻿import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
-import { useAuth } from "../../hooks/useAuth.js";
+import useAuth from "../../hooks/useAuth.js";
 
 import { getAuthError } from "../../services/auth.service.js";
 
 import NotificationsPage from "./NotificationsPage.jsx";
 
+// import NotificationPreferencesRoute from "../pages/account/NotificationPreferencesRoute.jsx";
+
 // Build a payload containing only changed preferences
-const getPreferenceChanges = (
-  savedPreferences,
-  draftPreferences,
-) => {
+const getPreferenceChanges = (savedPreferences, draftPreferences) => {
   const changes = {};
 
   if (!savedPreferences || !draftPreferences) {
@@ -25,12 +20,8 @@ const getPreferenceChanges = (
     const groupChanges = {};
 
     for (const key of Object.keys(savedPreferences[group])) {
-      if (
-        savedPreferences[group][key] !==
-        draftPreferences[group][key]
-      ) {
-        groupChanges[key] =
-          draftPreferences[group][key];
+      if (savedPreferences[group][key] !== draftPreferences[group][key]) {
+        groupChanges[key] = draftPreferences[group][key];
       }
     }
 
@@ -50,29 +41,21 @@ export default function NotificationPreferencesRoute() {
     restoreNotificationDefaults,
   } = useAuth();
 
-  const [savedPreferences, setSavedPreferences] =
-    useState(null);
+  const [savedPreferences, setSavedPreferences] = useState(null);
 
-  const [draftPreferences, setDraftPreferences] =
-    useState(null);
+  const [draftPreferences, setDraftPreferences] = useState(null);
 
-  const [isLoading, setIsLoading] =
-    useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const [isSaving, setIsSaving] =
-    useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [isResetting, setIsResetting] =
-    useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [successMessage, setSuccessMessage] =
-    useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [loadAttempt, setLoadAttempt] =
-    useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Prevent duplicate save or reset requests
   const requestInProgress = useRef(false);
@@ -82,8 +65,7 @@ export default function NotificationPreferencesRoute() {
     draftPreferences,
   );
 
-  const hasChanges =
-    Object.keys(preferenceChanges).length > 0;
+  const hasChanges = Object.keys(preferenceChanges).length > 0;
 
   // Retrieve saved notification preferences
   useEffect(() => {
@@ -97,10 +79,9 @@ export default function NotificationPreferencesRoute() {
       setSuccessMessage("");
 
       try {
-        const preferences =
-          await loadNotificationPreferences(
-            controller.signal,
-          );
+        const preferences = await loadNotificationPreferences(
+          controller.signal,
+        );
 
         if (controller.signal.aborted) {
           return;
@@ -120,7 +101,7 @@ export default function NotificationPreferencesRoute() {
 
         setError(
           getAuthError(requestError) ||
-          "Unable to load notification preferences.",
+            "Unable to load notification preferences.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -135,22 +116,11 @@ export default function NotificationPreferencesRoute() {
     return () => {
       controller.abort();
     };
-  }, [
-    loadNotificationPreferences,
-    loadAttempt,
-  ]);
+  }, [loadNotificationPreferences, loadAttempt]);
 
   // Update the local draft without writing to the database
-  const handlePreferenceChange = (
-    group,
-    key,
-    value,
-  ) => {
-    if (
-      requestInProgress.current ||
-      isLoading ||
-      typeof value !== "boolean"
-    ) {
+  const handlePreferenceChange = (group, key, value) => {
+    if (requestInProgress.current || isLoading || typeof value !== "boolean") {
       return;
     }
 
@@ -181,11 +151,7 @@ export default function NotificationPreferencesRoute() {
 
   // Save only modified notification preferences
   const handleSave = async () => {
-    if (
-      requestInProgress.current ||
-      isLoading ||
-      !hasChanges
-    ) {
+    if (requestInProgress.current || isLoading || !hasChanges) {
       return;
     }
 
@@ -198,24 +164,19 @@ export default function NotificationPreferencesRoute() {
     setSuccessMessage("");
 
     try {
-      const preferences =
-        await saveNotificationPreferences(
-          preferenceChanges,
-        );
+      const preferences = await saveNotificationPreferences(preferenceChanges);
 
       // Synchronize the draft with the saved server response
       setSavedPreferences(preferences);
 
       setDraftPreferences(preferences);
 
-      setSuccessMessage(
-        "Notification preferences saved successfully.",
-      );
+      setSuccessMessage("Notification preferences saved successfully.");
     } catch (requestError) {
       // Keep the unsaved draft available for another attempt
       setError(
         getAuthError(requestError) ||
-        "Unable to save notification preferences.",
+          "Unable to save notification preferences.",
       );
     } finally {
       requestInProgress.current = false;
@@ -226,11 +187,7 @@ export default function NotificationPreferencesRoute() {
 
   // Reset saved preferences through the backend
   const handleReset = async () => {
-    if (
-      requestInProgress.current ||
-      isLoading ||
-      !savedPreferences
-    ) {
+    if (requestInProgress.current || isLoading || !savedPreferences) {
       return;
     }
 
@@ -243,22 +200,19 @@ export default function NotificationPreferencesRoute() {
     setSuccessMessage("");
 
     try {
-      const preferences =
-        await restoreNotificationDefaults();
+      const preferences = await restoreNotificationDefaults();
 
       // Replace both saved and unsaved preference values
       setSavedPreferences(preferences);
 
       setDraftPreferences(preferences);
 
-      setSuccessMessage(
-        "Default notification preferences restored.",
-      );
+      setSuccessMessage("Default notification preferences restored.");
     } catch (requestError) {
       // Preserve existing preferences when reset fails
       setError(
         getAuthError(requestError) ||
-        "Unable to reset notification preferences.",
+          "Unable to reset notification preferences.",
       );
     } finally {
       requestInProgress.current = false;
@@ -269,18 +223,13 @@ export default function NotificationPreferencesRoute() {
 
   // Retry failed preference retrieval
   const handleRetry = () => {
-    if (
-      requestInProgress.current ||
-      isLoading
-    ) {
+    if (requestInProgress.current || isLoading) {
       return;
     }
 
     setIsLoading(true);
 
-    setLoadAttempt(
-      (currentAttempt) => currentAttempt + 1,
-    );
+    setLoadAttempt((currentAttempt) => currentAttempt + 1);
   };
 
   return (

@@ -17,6 +17,9 @@ import {
   loadDeviceSessions,
   signOutDevice,
   signOutOtherDevices,
+  loadNotificationPreferences,
+  saveNotificationPreferences,
+  restoreNotificationDefaults,
 } from "../utils/authStore.js";
 
 // Provide authentication state throughout application
@@ -68,6 +71,13 @@ const AuthProvider = ({ children }) => {
     signOutDevice,
 
     signOutOtherDevices,
+
+    // Notification preference management
+    loadNotificationPreferences,
+
+    saveNotificationPreferences,
+
+    restoreNotificationDefaults,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

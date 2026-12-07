@@ -60,6 +60,12 @@ const AppRoutes = () => {
           <Route path="security" element={<SecurityPage />} />
 
           <Route path="devices" element={<DevicesPage />} />
+
+          {/* Notification preferences page */}
+          <Route
+            path="notifications"
+            element={<NotificationPreferencesRoute />}
+          />
         </Route>
       </Route>
 
