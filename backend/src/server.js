@@ -46,12 +46,12 @@ const startServer = async () => {
     // Ensure notification preference indexes exist before accepting requests
     await NotificationPreference.createIndexes();
 
+    console.log("Notification preference indexes initialized successfully");
+
     // Ensure account preference indexes exist before accepting requests
     await AccountPreference.createIndexes();
 
     console.log("Account preference indexes initialized successfully");
-
-    console.log("Notification preference indexes initialized successfully");
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);
