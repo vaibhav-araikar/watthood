@@ -53,6 +53,8 @@ import {
   changePasswordLimiter,
   notificationPreferenceReadLimiter,
   notificationPreferenceUpdateLimiter,
+  accountPreferenceReadLimiter,
+  accountPreferenceUpdateLimiter,
 } from "../middleware/rateLimit.middleware.js";
 
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
@@ -68,6 +70,12 @@ import {
   updatePreferences,
   resetPreferences,
 } from "../controllers/notificationPreference.controller.js";
+
+import {
+  getPreferences as getAccountPreferences,
+  updatePreferences as updateAccountPreferences,
+  resetPreferences as resetAccountPreferences,
+} from "../controllers/accountPreference.controller.js";
 
 const router = express.Router();
 
@@ -250,6 +258,35 @@ router.post(
   requireVerifiedAccount,
   notificationPreferenceUpdateLimiter,
   resetPreferences,
+);
+
+// Get authenticated user's account preferences
+router.get(
+  "/account-preferences",
+  authenticate,
+  requireVerifiedAccount,
+  accountPreferenceReadLimiter,
+  getAccountPreferences,
+);
+
+// Update authenticated user's account preferences
+router.patch(
+  "/account-preferences",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  accountPreferenceUpdateLimiter,
+  updateAccountPreferences,
+);
+
+// Restore authenticated user's default account preferences
+router.post(
+  "/account-preferences/reset",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  accountPreferenceUpdateLimiter,
+  resetAccountPreferences,
 );
 
 export default router;

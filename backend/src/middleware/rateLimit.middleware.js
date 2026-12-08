@@ -261,3 +261,39 @@ export const notificationPreferenceUpdateLimiter = rateLimit({
       "Too many notification preference updates. Please try again later.",
   },
 });
+
+// Limit account preference retrieval per authenticated account
+export const accountPreferenceReadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 60,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many account preference requests. Please try again later.",
+  },
+});
+
+// Limit account preference updates per authenticated account
+export const accountPreferenceUpdateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+
+  limit: 20,
+
+  keyGenerator: (req) => req.auth.userId,
+
+  standardHeaders: "draft-8",
+
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many account preference updates. Please try again later.",
+  },
+});

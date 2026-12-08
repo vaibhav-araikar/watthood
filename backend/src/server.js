@@ -5,6 +5,7 @@ import { getAccessTokenSecret } from "./utils/jwt.js";
 import AuthSession from "./models/authSession.model.js";
 import PasswordReset from "./models/passwordReset.model.js";
 import NotificationPreference from "./models/notificationPreference.model.js";
+import AccountPreference from "./models/accountPreference.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -44,6 +45,11 @@ const startServer = async () => {
 
     // Ensure notification preference indexes exist before accepting requests
     await NotificationPreference.createIndexes();
+
+    // Ensure account preference indexes exist before accepting requests
+    await AccountPreference.createIndexes();
+
+    console.log("Account preference indexes initialized successfully");
 
     console.log("Notification preference indexes initialized successfully");
 
