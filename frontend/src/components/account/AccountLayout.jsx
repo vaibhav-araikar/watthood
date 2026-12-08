@@ -55,7 +55,7 @@ const navigationItems = [
     label: "Preferences",
     path: "/account/preferences",
     icon: Settings,
-    available: false,
+    available: true,
   },
 ];
 

@@ -66,17 +66,6 @@ const distanceUnitOptions = [
 // Supported charging search radius values
 const searchRadiusValues = [5, 10, 20, 30, 50];
 
-// Convert kilometres into the selected display unit
-const formatDistance = (distanceKm, unit) => {
-  if (unit === "mi") {
-    const distanceMiles = distanceKm / 1.609344;
-
-    return `${distanceMiles.toFixed(1)} mi`;
-  }
-
-  return `${distanceKm} km`;
-};
-
 // Display a section of related account preferences
 const PreferenceSection = ({ title, description, children }) => {
   return (
