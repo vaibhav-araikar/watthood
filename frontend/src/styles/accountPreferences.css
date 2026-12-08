@@ -1,0 +1,27 @@
+﻿/* Respect the operating system accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  html,
+  html *,
+  html *::before,
+  html *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Apply the saved WattHood reduced motion preference */
+html[data-wh-reduced-motion="reduce"],
+html[data-wh-reduced-motion="reduce"] *,
+html[data-wh-reduced-motion="reduce"] *::before,
+html[data-wh-reduced-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}

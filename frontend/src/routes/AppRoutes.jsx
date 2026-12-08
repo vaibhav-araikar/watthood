@@ -23,6 +23,8 @@ import ProfilePage from "../pages/account/ProfilePage.jsx";
 
 import NotificationPreferencesRoute from "../pages/account/NotificationPreferencesRoute.jsx";
 
+import AccountPreferencesRoute from "../pages/account/AccountPreferencesRoute.jsx";
+
 const AppRoutes = () => {
   return (
     <Routes>
@@ -66,6 +68,9 @@ const AppRoutes = () => {
             path="notifications"
             element={<NotificationPreferencesRoute />}
           />
+
+          {/* Account preferences page */}
+          <Route path="preferences" element={<AccountPreferencesRoute />} />
         </Route>
       </Route>
 

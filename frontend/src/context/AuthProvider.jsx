@@ -2,6 +2,10 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import AuthContext from "./AuthContext.js";
 
+import useAccountPreferences from "../hooks/useAccountPreferences.js";
+
+import "../styles/accountPreferences.css";
+
 import {
   subscribe,
   getSnapshot,
@@ -26,6 +30,13 @@ import {
 const AuthProvider = ({ children }) => {
   const authState = useSyncExternalStore(subscribe, getSnapshot);
 
+  const {
+    accountPreferences,
+    loadAccountPreferences,
+    saveAccountPreferences,
+    restoreAccountDefaults,
+  } = useAccountPreferences(authState);
+
   // Restore login session when application starts
   useEffect(() => {
     if (getSnapshot().status === "loading") {
@@ -49,35 +60,28 @@ const AuthProvider = ({ children }) => {
     isVerified: Boolean(authState.user?.emailVerified),
 
     login,
-
     logout,
-
     restoreSession,
-
     loadProfile,
-
     updateProfile,
-
     uploadProfilePhoto,
-
     loadProfilePhoto,
-
     removeProfilePhoto,
-
     changePassword,
-
     loadDeviceSessions,
-
     signOutDevice,
-
     signOutOtherDevices,
 
     // Notification preference management
     loadNotificationPreferences,
-
     saveNotificationPreferences,
-
     restoreNotificationDefaults,
+
+    // Account preference management
+    accountPreferences,
+    loadAccountPreferences,
+    saveAccountPreferences,
+    restoreAccountDefaults,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

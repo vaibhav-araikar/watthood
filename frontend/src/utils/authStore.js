@@ -27,6 +27,14 @@ import {
   resetNotificationPreferences,
 } from "../services/notificationPreference.service.js";
 
+import {
+  getAccountPreferences,
+  updateAccountPreferences,
+  resetAccountPreferences,
+} from "../services/accountPreference.service.js";
+
+import { readAccountPreferences } from "./accountPreferences.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -482,4 +490,45 @@ export const restoreNotificationDefaults = async () => {
 
     return readNotificationPreferences(response);
   });
+};
+
+// Retrieve authenticated user's account preferences
+export const loadAccountPreferences = async (signal) => {
+  return runAuthenticatedRequest(
+    async (token) => {
+      const response = await getAccountPreferences(token, signal);
+
+      return readAccountPreferences(response);
+    },
+
+    true,
+
+    signal,
+  );
+};
+
+// Save selected account preferences
+export const saveAccountPreferences = async (preferences) => {
+  return runAuthenticatedRequest(
+    async (token) => {
+      const response = await updateAccountPreferences(token, preferences);
+
+      return readAccountPreferences(response);
+    },
+
+    true,
+  );
+};
+
+// Restore default account preferences
+export const restoreAccountDefaults = async () => {
+  return runAuthenticatedRequest(
+    async (token) => {
+      const response = await resetAccountPreferences(token);
+
+      return readAccountPreferences(response);
+    },
+
+    true,
+  );
 };
