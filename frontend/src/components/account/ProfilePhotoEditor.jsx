@@ -28,6 +28,8 @@ import {
   createCroppedImage,
 } from "../../utils/cropImage.js";
 
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+
 import "./ProfilePhotoEditor.css";
 
 // Manage profile picture selection and upload
@@ -35,8 +37,10 @@ const ProfilePhotoEditor = ({ photo }) => {
   const { user, uploadProfilePhoto, removeProfilePhoto } = useAuth();
 
   const fileInput = useRef(null);
+
   // Control profile picture removal confirmation
   const [showRemoveModal, setShowRemoveModal] = useState(false);
+
   const [selectedFile, setSelectedFile] = useState(null);
 
   const [preview, setPreview] = useState(null);
@@ -66,6 +70,9 @@ const ProfilePhotoEditor = ({ photo }) => {
   const [interacting, setInteracting] = useState(false);
 
   const busy = Boolean(operation);
+
+  // Protect unsaved profile photo adjustments
+  useUnsavedChanges(Boolean(selectedFile));
 
   const previewUrl =
     selectedFile && preview?.file === selectedFile ? preview.url : null;
