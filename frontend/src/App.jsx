@@ -1,11 +1,11 @@
-import AppRoutes from "./routes/AppRoutes.jsx";
+import { Outlet } from "react-router";
 
 import AuthProvider from "./context/AuthProvider.jsx";
 
 const App = () => {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <Outlet />
     </AuthProvider>
   );
 };

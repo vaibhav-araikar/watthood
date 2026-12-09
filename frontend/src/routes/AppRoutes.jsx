@@ -1,4 +1,11 @@
-﻿import { Routes, Route, Navigate } from "react-router";
+﻿import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  Navigate,
+} from "react-router";
+
+import App from "../App.jsx";
 
 import AuthTestPage from "../pages/AuthTestPage.jsx";
 import FoundationPage from "../pages/FoundationPage";
@@ -25,9 +32,10 @@ import NotificationPreferencesRoute from "../pages/account/NotificationPreferenc
 
 import AccountPreferencesRoute from "../pages/account/AccountPreferencesRoute.jsx";
 
-const AppRoutes = () => {
-  return (
-    <Routes>
+// Create the application data router once
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<App />}>
       {/* Development authentication testing route */}
       {import.meta.env.DEV && (
         <Route path="/auth-test" element={<AuthTestPage />} />
@@ -75,8 +83,8 @@ const AppRoutes = () => {
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
-  );
-};
+    </Route>,
+  ),
+);
 
-export default AppRoutes;
+export default router;
