@@ -2,6 +2,8 @@
 import useProfilePhoto from "../../hooks/useProfilePhoto.js";
 import useProfileSync from "../../hooks/useProfileSync.js";
 
+import { useAccountUnsavedChangesGuard } from "../../hooks/useUnsavedChanges.js";
+
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
 import {
@@ -22,6 +24,8 @@ import useAuth from "../../hooks/useAuth.js";
 import { getAuthError } from "../../services/auth.service.js";
 
 import ProfileAvatar from "./ProfileAvatar.jsx";
+
+import UnsavedChangesDialog from "../ui/UnsavedChangesDialog.jsx";
 
 import "./AccountLayout.css";
 
@@ -67,6 +71,9 @@ const AccountLayout = () => {
 
   const profileSync = useProfileSync(user.id, loadProfile);
 
+  // Manage unsaved changes across account settings pages
+  const unsavedChangesGuard = useAccountUnsavedChangesGuard(user.id);
+
   const navigate = useNavigate();
 
   const [loggingOut, setLoggingOut] = useState(false);
@@ -87,6 +94,15 @@ const AccountLayout = () => {
     } finally {
       setLoggingOut(false);
     }
+  };
+
+  // Protect unsaved changes before signing out
+  const handleLogoutRequest = () => {
+    if (loggingOut) {
+      return;
+    }
+
+    unsavedChangesGuard.requestLogout(handleLogout);
   };
 
   return (
@@ -192,7 +208,7 @@ const AccountLayout = () => {
             <button
               type="button"
               className="wh-account-logout"
-              onClick={handleLogout}
+              onClick={handleLogoutRequest}
               disabled={loggingOut}
             >
               {loggingOut ? (
@@ -212,10 +228,26 @@ const AccountLayout = () => {
           </aside>
 
           <section className="wh-account-content">
-            <Outlet context={{ photo }} />
+            <Outlet
+              context={{
+                photo,
+
+                // Allow account pages to register unsaved changes
+                registerUnsavedChanges:
+                  unsavedChangesGuard.registerUnsavedChanges,
+              }}
+            />
           </section>
         </div>
       </main>
+
+      {/* Confirm navigation or logout when unsaved changes exist */}
+      <UnsavedChangesDialog
+        open={unsavedChangesGuard.showConfirmation}
+        isLogout={unsavedChangesGuard.isLogoutConfirmation}
+        onStay={unsavedChangesGuard.stayOnPage}
+        onDiscard={unsavedChangesGuard.discardChanges}
+      />
     </div>
   );
 };
