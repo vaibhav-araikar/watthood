@@ -19,6 +19,40 @@ export const logout = async (req, res, next) => {
     // Read refresh token from cookie
     const refreshToken = req.cookies[REFRESH_COOKIE_NAME];
 
+    // Read the session expected by the requesting browser tab
+    const expectedSessionId = req.body?.expectedSessionId;
+
+    // Reject missing or invalid session identities
+    if (
+      typeof expectedSessionId !== "string" ||
+      !/^[a-fA-F0-9]{24}$/.test(expectedSessionId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid session identity is required",
+      });
+    }
+
+    // Allow repeated logout after the cookie has been removed
+    if (!refreshToken) {
+      return res.status(200).json({
+        success: true,
+        message: "Logout successful",
+      });
+    }
+
+    // Identify the session associated with the refresh cookie
+    const currentSessionId = getSessionId(refreshToken);
+
+    // Prevent stale browser tabs from logging out newer sessions
+    if (currentSessionId !== expectedSessionId) {
+      return res.status(409).json({
+        success: false,
+        code: "SESSION_MISMATCH",
+        message: "Your browser session has changed",
+      });
+    }
+
     // Revoke current authentication session
     await logoutCurrentSession(refreshToken);
 

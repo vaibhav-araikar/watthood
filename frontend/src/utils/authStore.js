@@ -193,13 +193,39 @@ export const restoreSession = () => {
 export const logout = async () => {
   const expectedGeneration = authState.sessionGeneration;
 
+  const expectedSessionId = getTokenSessionId(accessToken);
+
   return withAuthLock(async () => {
     // Do not let a queued logout terminate a newer local session
-    if (authState.sessionGeneration !== expectedGeneration) {
+    if (
+      authState.sessionGeneration !== expectedGeneration ||
+      getTokenSessionId(accessToken) !== expectedSessionId
+    ) {
       throw new Error("Authentication session changed");
     }
 
-    await logoutUser();
+    // Clear local state when no authenticated session exists
+    if (!expectedSessionId) {
+      clearSession();
+
+      return;
+    }
+
+    try {
+      await logoutUser(expectedSessionId);
+    } catch (error) {
+      // Clear only the stale tab when the shared cookie belongs to another session
+      if (
+        error.response?.status === 409 &&
+        error.response?.data?.code === "SESSION_MISMATCH"
+      ) {
+        clearSession();
+
+        return;
+      }
+
+      throw error;
+    }
 
     clearSession();
   });

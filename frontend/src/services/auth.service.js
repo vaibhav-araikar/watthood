@@ -21,9 +21,11 @@ export const refreshUser = async () => {
   return response.data;
 };
 
-// Logout current browser
-export const logoutUser = async () => {
-  const response = await api.post("/auth/logout");
+// Logout current browser session
+export const logoutUser = async (expectedSessionId) => {
+  const response = await api.post("/auth/logout", {
+    expectedSessionId,
+  });
 
   return response.data;
 };
