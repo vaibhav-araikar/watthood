@@ -13,6 +13,7 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
   const {
     user,
     status,
+    sessionGeneration,
     isLoading,
     isAuthenticated,
     isVerified,
@@ -58,11 +59,7 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
           {error || "Please check your connection and try again."}
         </p>
 
-        <button
-          type="button"
-          className="wh-route-retry"
-          onClick={handleRetry}
-        >
+        <button type="button" className="wh-route-retry" onClick={handleRetry}>
           Try again
         </button>
       </main>
@@ -79,8 +76,11 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
     return <Navigate to="/verify" replace />;
   }
 
+  // Isolate protected components between authentication sessions
+  const sessionKey = `${user.id}:${sessionGeneration}`;
+
   // Render protected child routes
-  return <Outlet key={user.id} />;
+  return <Outlet key={sessionKey} />;
 };
 
 export default ProtectedRoute;

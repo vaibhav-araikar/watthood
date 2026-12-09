@@ -49,6 +49,9 @@ const AuthProvider = ({ children }) => {
 
     status: authState.status,
 
+    // Expose the current authentication session generation
+    sessionGeneration: authState.sessionGeneration,
+
     error: authState.error,
 
     notice: authState.notice,
