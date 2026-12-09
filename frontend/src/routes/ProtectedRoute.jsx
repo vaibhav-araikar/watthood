@@ -6,6 +6,8 @@ import { LoaderCircle, ShieldAlert } from "lucide-react";
 
 import useAuth from "../hooks/useAuth.js";
 
+import SessionQueryProvider from "../context/SessionQueryProvider.jsx";
+
 import "./ProtectedRoute.css";
 
 // Protect authenticated application routes
@@ -80,7 +82,11 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
   const sessionKey = `${user.id}:${sessionGeneration}`;
 
   // Render protected child routes
-  return <Outlet key={sessionKey} />;
+  return (
+    <SessionQueryProvider key={sessionKey}>
+      <Outlet />
+    </SessionQueryProvider>
+  );
 };
 
 export default ProtectedRoute;
