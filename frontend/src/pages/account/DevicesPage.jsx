@@ -1,8 +1,4 @@
-﻿import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
 import {
   Smartphone,
@@ -31,7 +27,11 @@ const DevicesPage = () => {
     loadDeviceSessions,
     signOutDevice,
     signOutOtherDevices,
+    accountPreferences,
   } = useAuth();
+
+  // Use the saved account time zone for session timestamps
+  const timeZone = accountPreferences?.regional?.timeZone ?? "Asia/Kolkata";
 
   const [sessions, setSessions] = useState([]);
 
@@ -53,13 +53,9 @@ const DevicesPage = () => {
 
   const confirmationRef = useRef(null);
 
-  const currentSession = sessions.find(
-    (session) => session.isCurrent,
-  );
+  const currentSession = sessions.find((session) => session.isCurrent);
 
-  const otherSessions = sessions.filter(
-    (session) => !session.isCurrent,
-  );
+  const otherSessions = sessions.filter((session) => !session.isCurrent);
 
   const busy = loading || Boolean(pendingAction);
 
@@ -69,9 +65,7 @@ const DevicesPage = () => {
 
     const fetchSessions = async () => {
       try {
-        const result = await loadDeviceSessions(
-          controller.signal,
-        );
+        const result = await loadDeviceSessions(controller.signal);
 
         if (!controller.signal.aborted) {
           setSessions(result);
@@ -129,11 +123,7 @@ const DevicesPage = () => {
 
   // Open confirmation for bulk session revocation
   const requestBulkSignOut = () => {
-    if (
-      busy ||
-      !currentSession ||
-      otherSessions.length === 0
-    ) {
+    if (busy || !currentSession || otherSessions.length === 0) {
       return;
     }
 
@@ -147,12 +137,7 @@ const DevicesPage = () => {
 
   // Revoke selected authentication sessions
   const confirmSignOut = async () => {
-    if (
-      !confirmation ||
-      !currentSession ||
-      busy ||
-      actionLock.current
-    ) {
+    if (!confirmation || !currentSession || busy || actionLock.current) {
       return;
     }
 
@@ -163,11 +148,7 @@ const DevicesPage = () => {
     // Prevent duplicate sign-out requests
     actionLock.current = true;
 
-    setPendingAction(
-      action.type === "others"
-        ? "others"
-        : action.session.id,
-    );
+    setPendingAction(action.type === "others" ? "others" : action.session.id);
 
     setConfirmation(null);
     setActionError("");
@@ -175,9 +156,7 @@ const DevicesPage = () => {
 
     try {
       if (action.type === "others") {
-        const response = await signOutOtherDevices(
-          currentSessionId,
-        );
+        const response = await signOutOtherDevices(currentSessionId);
 
         const count = response.data?.revokedSessions ?? 0;
 
@@ -187,10 +166,7 @@ const DevicesPage = () => {
             : `${count} other session${count === 1 ? "" : "s"} signed out successfully.`,
         );
       } else {
-        await signOutDevice(
-          action.session.id,
-          currentSessionId,
-        );
+        await signOutDevice(action.session.id, currentSessionId);
 
         setSuccess("Device signed out successfully.");
       }
@@ -218,10 +194,7 @@ const DevicesPage = () => {
   };
 
   return (
-    <div
-      className="wh-devices-page"
-      aria-busy={busy}
-    >
+    <div className="wh-devices-page" aria-busy={busy}>
       {/* Active devices page header */}
       <div className="wh-devices-header">
         <div className="wh-devices-header-icon">
@@ -231,9 +204,7 @@ const DevicesPage = () => {
         <div className="wh-devices-heading">
           <h2>Active devices</h2>
 
-          <p>
-            Manage devices signed in to your WattHood account.
-          </p>
+          <p>Manage devices signed in to your WattHood account.</p>
         </div>
 
         <button
@@ -246,13 +217,7 @@ const DevicesPage = () => {
             refreshSessions();
           }}
         >
-          <RefreshCw
-            size={17}
-            className={
-              loading ? "wh-device-spinner" : ""
-            }
-          />
-
+          <RefreshCw size={17} className={loading ? "wh-device-spinner" : ""} />
           Refresh
         </button>
       </div>
@@ -261,10 +226,7 @@ const DevicesPage = () => {
 
       {/* Success notification */}
       {success && (
-        <div
-          className="wh-devices-feedback is-success"
-          role="status"
-        >
+        <div className="wh-devices-feedback is-success" role="status">
           <CheckCircle2 size={20} />
 
           <span>{success}</span>
@@ -273,10 +235,7 @@ const DevicesPage = () => {
 
       {/* Device management error */}
       {actionError && (
-        <div
-          className="wh-devices-feedback is-error"
-          role="alert"
-        >
+        <div className="wh-devices-feedback is-error" role="alert">
           <AlertCircle size={20} />
 
           <span>{actionError}</span>
@@ -285,14 +244,8 @@ const DevicesPage = () => {
 
       {/* Loading active sessions */}
       {loading ? (
-        <div
-          className="wh-devices-empty"
-          role="status"
-        >
-          <LoaderCircle
-            size={30}
-            className="wh-device-spinner"
-          />
+        <div className="wh-devices-empty" role="status">
+          <LoaderCircle size={30} className="wh-device-spinner" />
 
           <h3>Loading devices...</h3>
 
@@ -312,7 +265,6 @@ const DevicesPage = () => {
             onClick={refreshSessions}
           >
             <RefreshCw size={16} />
-
             Try again
           </button>
         </div>
@@ -344,19 +296,16 @@ const DevicesPage = () => {
             {currentSession ? (
               <DeviceSessionCard
                 session={currentSession}
+                timeZone={timeZone}
                 disabled
               />
             ) : (
-              <div
-                className="wh-devices-feedback"
-                role="alert"
-              >
+              <div className="wh-devices-feedback" role="alert">
                 <Info size={19} />
 
                 <span>
-                  Your current session could not be identified.
-                  Refresh the device list before performing
-                  any sign-out actions.
+                  Your current session could not be identified. Refresh the
+                  device list before performing any sign-out actions.
                 </span>
               </div>
             )}
@@ -372,14 +321,9 @@ const DevicesPage = () => {
                   <DeviceSessionCard
                     key={session.id}
                     session={session}
-                    disabled={
-                      busy ||
-                      !currentSession ||
-                      Boolean(confirmation)
-                    }
-                    revoking={
-                      pendingAction === session.id
-                    }
+                    timeZone={timeZone}
+                    disabled={busy || !currentSession || Boolean(confirmation)}
+                    revoking={pendingAction === session.id}
                     onSignOut={requestDeviceSignOut}
                   />
                 ))}
@@ -390,9 +334,7 @@ const DevicesPage = () => {
 
                 <h3>No other active devices</h3>
 
-                <p>
-                  No other active sessions were found.
-                </p>
+                <p>No other active sessions were found.</p>
               </div>
             )}
           </section>
@@ -403,9 +345,8 @@ const DevicesPage = () => {
               <Info size={19} />
 
               <span>
-                Up to 100 sessions are displayed. Signing
-                out all other devices also revokes sessions
-                that are not displayed here.
+                Up to 100 sessions are displayed. Signing out all other devices
+                also revokes sessions that are not displayed here.
               </span>
             </div>
           )}
@@ -415,9 +356,10 @@ const DevicesPage = () => {
             <Info size={17} />
 
             <p>
-              Device details are estimated from browser
-              information. Last refreshed does not represent
-              real-time online status.
+              Device details are estimated from browser information. Last
+              refreshed does not represent real-time online status. All
+              timestamps are displayed in your selected account time zone (
+              {timeZone === "UTC" ? "UTC" : "IST"}).
             </p>
           </div>
 
@@ -430,8 +372,8 @@ const DevicesPage = () => {
                 <h3>Don't recognize a device?</h3>
 
                 <p>
-                  Sign out all other devices without
-                  affecting your current session.
+                  Sign out all other devices without affecting your current
+                  session.
                 </p>
               </div>
             </div>
@@ -448,10 +390,7 @@ const DevicesPage = () => {
               onClick={requestBulkSignOut}
             >
               {pendingAction === "others" ? (
-                <LoaderCircle
-                  size={18}
-                  className="wh-device-spinner"
-                />
+                <LoaderCircle size={18} className="wh-device-spinner" />
               ) : (
                 <LogOut size={18} />
               )}
@@ -509,7 +448,6 @@ const DevicesPage = () => {
                   disabled={busy}
                 >
                   <LogOut size={17} />
-
                   Confirm sign out
                 </button>
               </div>

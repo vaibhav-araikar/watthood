@@ -8,6 +8,8 @@
   LoaderCircle,
 } from "lucide-react";
 
+import { formatAccountDateTime } from "../../utils/accountPreferences.js";
+
 // Select icon based on detected device type
 const deviceIcons = {
   desktop: Monitor,
@@ -17,21 +19,20 @@ const deviceIcons = {
 };
 
 // Format authentication session timestamps
-const formatSessionDate = (value) => {
+const formatSessionDate = (value, timeZone = "Asia/Kolkata") => {
   if (!value) {
     return "Unavailable";
   }
 
-  const date = new Date(value);
+  const formattedDate = formatAccountDateTime(value, timeZone);
 
-  if (Number.isNaN(date.getTime())) {
+  if (formattedDate === "—") {
     return "Unavailable";
   }
 
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const timeZoneLabel = timeZone === "UTC" ? "UTC" : "IST";
+
+  return `${formattedDate} ${timeZoneLabel}`;
 };
 
 // Display a single authentication session
@@ -40,11 +41,11 @@ const DeviceSessionCard = ({
   onSignOut,
   disabled = false,
   revoking = false,
+  timeZone = "Asia/Kolkata",
 }) => {
   const device = session.device || {};
 
-  const Icon =
-    deviceIcons[device.deviceType] || HelpCircle;
+  const Icon = deviceIcons[device.deviceType] || HelpCircle;
 
   const os = device.os || "Unknown";
 
@@ -57,9 +58,7 @@ const DeviceSessionCard = ({
 
   return (
     <article
-      className={`wh-device-card ${
-        session.isCurrent ? "is-current" : ""
-      }`}
+      className={`wh-device-card ${session.isCurrent ? "is-current" : ""}`}
     >
       <div className="wh-device-card-icon">
         <Icon size={25} />
@@ -72,7 +71,6 @@ const DeviceSessionCard = ({
           {session.isCurrent && (
             <span className="wh-device-current">
               <ShieldCheck size={14} />
-
               Current session
             </span>
           )}
@@ -80,17 +78,14 @@ const DeviceSessionCard = ({
 
         <div className="wh-device-card-meta">
           <span>
-            Signed in: {formatSessionDate(session.createdAt)}
+            Signed in: {formatSessionDate(session.createdAt, timeZone)}
           </span>
 
           <span>
-            Last refreshed:{" "}
-            {formatSessionDate(session.lastUsedAt)}
+            Last refreshed: {formatSessionDate(session.lastUsedAt, timeZone)}
           </span>
 
-          <span>
-            Expires: {formatSessionDate(session.expiresAt)}
-          </span>
+          <span>Expires: {formatSessionDate(session.expiresAt, timeZone)}</span>
         </div>
       </div>
 
@@ -103,10 +98,7 @@ const DeviceSessionCard = ({
           aria-label={`Sign out ${deviceName} session`}
         >
           {revoking ? (
-            <LoaderCircle
-              size={16}
-              className="wh-device-spinner"
-            />
+            <LoaderCircle size={16} className="wh-device-spinner" />
           ) : (
             <LogOut size={16} />
           )}
