@@ -3,6 +3,39 @@
 $baseUrl = "http://localhost:5000/api/v1/auth"
 $trustedOrigin = "http://localhost:5173"
 
+# Extract session identity from access token
+function Get-LogoutBody {
+    param($Token)
+
+    if ([string]::IsNullOrWhiteSpace($Token)) {
+        throw "Missing access token"
+    }
+
+    $parts = $Token.Split(".")
+
+    if ($parts.Length -ne 3) {
+        throw "Invalid access token"
+    }
+
+    $payload = $parts[1].Replace("-", "+").Replace("_", "/")
+
+    while ($payload.Length % 4 -ne 0) {
+        $payload += "="
+    }
+
+    $decoded = [System.Text.Encoding]::UTF8.GetString(
+        [Convert]::FromBase64String($payload)
+    ) | ConvertFrom-Json
+
+    if ($decoded.sid -cnotmatch '^[a-f0-9]{24}$') {
+        throw "Invalid session identity"
+    }
+
+    return @{
+        expectedSessionId = $decoded.sid
+    }
+}
+
 # Create independent browser sessions
 function New-TestClient {
     return [PSCustomObject]@{
@@ -301,11 +334,11 @@ try {
     # Clean up remaining test browser sessions
     $null = Invoke-TestApi `
         $clientA POST "/logout" 200 `
-        "Logout current test device"
+        "Logout current test device" (Get-LogoutBody $clientA.Token)
 
     $null = Invoke-TestApi `
         $clientD POST "/logout" 200 `
-        "Logout separate test account"
+        "Logout separate test account" (Get-LogoutBody $clientD.Token)
 
     Write-Host "`nALL DEVICE SESSION API TESTS PASSED" -ForegroundColor Green
 }

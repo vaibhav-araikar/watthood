@@ -4,6 +4,39 @@ $baseUrl = "http://localhost:5000/api/v1/auth"
 $trustedOrigin = "http://localhost:5173"
 $preferencePath = "/notification-preferences"
 
+# Extract session identity from access token
+function Get-LogoutBody {
+    param($Token)
+
+    if ([string]::IsNullOrWhiteSpace($Token)) {
+        throw "Missing access token"
+    }
+
+    $parts = $Token.Split(".")
+
+    if ($parts.Length -ne 3) {
+        throw "Invalid access token"
+    }
+
+    $payload = $parts[1].Replace("-", "+").Replace("_", "/")
+
+    while ($payload.Length % 4 -ne 0) {
+        $payload += "="
+    }
+
+    $decoded = [System.Text.Encoding]::UTF8.GetString(
+        [Convert]::FromBase64String($payload)
+    ) | ConvertFrom-Json
+
+    if ($decoded.sid -cnotmatch '^[a-f0-9]{24}$') {
+        throw "Invalid session identity"
+    }
+
+    return @{
+        expectedSessionId = $decoded.sid
+    }
+}
+
 # Create independent authentication clients
 function New-TestClient {
     return [PSCustomObject]@{
@@ -607,7 +640,7 @@ finally {
             try {
                 $null = Invoke-TestApi `
                     $client POST "/logout" 200 `
-                    "Logout temporary test session"
+                    "Logout temporary test session" (Get-LogoutBody $client.Token)
             }
             catch {
                 $cleanupFailed = $true
