@@ -17,6 +17,8 @@ import { getProfileError } from "../../services/profile.service.js";
 
 import ProfileAvatar from "../../components/account/ProfileAvatar.jsx";
 
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+
 import "./ProfilePage.css";
 
 const roleLabels = {
@@ -44,8 +46,10 @@ const ProfilePage = () => {
 
   const trimmedName = name.trim();
 
-  // Detect unsaved profile changes
   const hasChanges = trimmedName !== (user.name || "");
+
+  // Protect unsaved profile changes
+  useUnsavedChanges(hasChanges);
 
   const isValidName = trimmedName.length >= 2 && trimmedName.length <= 80;
 
