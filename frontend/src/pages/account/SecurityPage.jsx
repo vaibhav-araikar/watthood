@@ -22,6 +22,8 @@ import {
   validatePasswordChange,
 } from "../../utils/changePassword.js";
 
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+
 import "./SecurityPage.css";
 
 const initialValues = {
@@ -45,10 +47,10 @@ const SecurityPage = () => {
   const errors = validatePasswordChange(values);
 
   const strength = getPasswordStrength(values.newPassword);
-
   const hasChanges = Object.values(values).some((value) => value.length > 0);
 
-  const isValid = Object.keys(errors).length === 0;
+  // Protect unsaved password changes
+  useUnsavedChanges(hasChanges);
 
   // Update individual password fields
   const handleChange = (field, value) => {
