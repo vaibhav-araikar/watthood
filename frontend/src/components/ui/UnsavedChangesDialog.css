@@ -1,0 +1,198 @@
+﻿/* Unsaved changes modal */
+.wh-unsaved-dialog {
+  position: fixed;
+  inset: 0;
+  width: calc(100% - 32px);
+  max-width: 460px;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+
+  color: #ffffff;
+  background: #14221b;
+
+  border: 1px solid #2b4034;
+  border-radius: 20px;
+
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.45);
+
+  font-family: inherit;
+  color-scheme: dark;
+}
+
+/* Dim the surrounding application */
+.wh-unsaved-dialog::backdrop {
+  background: rgba(8, 13, 11, 0.78);
+  backdrop-filter: blur(5px);
+}
+
+/* Dialog content layout */
+.wh-unsaved-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 26px;
+}
+
+/* Warning icon */
+.wh-unsaved-dialog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 54px;
+  height: 54px;
+
+  border-radius: 15px;
+
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.10);
+  border: 1px solid rgba(251, 191, 36, 0.18);
+}
+
+/* Dialog heading and description */
+.wh-unsaved-dialog-heading h2 {
+  margin: 0 0 10px;
+  color: #ffffff;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.wh-unsaved-dialog-heading p {
+  margin: 0;
+  color: #a0b3a8;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+/* Dialog actions */
+.wh-unsaved-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  padding-top: 19px;
+  border-top: 1px solid #2b4034;
+}
+
+/* Shared dialog button styling */
+.wh-unsaved-dialog-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 11px 16px;
+
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+
+  cursor: pointer;
+
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.wh-unsaved-dialog-button svg {
+  flex-shrink: 0;
+}
+
+/* Keep the current page */
+.wh-unsaved-dialog-secondary {
+  color: #ffffff;
+  background: transparent;
+  border-color: #2b4034;
+}
+
+.wh-unsaved-dialog-secondary:hover {
+  background: #203229;
+  border-color: #38e88a;
+}
+
+/* Confirm discarding changes */
+.wh-unsaved-dialog-danger {
+  color: #ffffff;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.wh-unsaved-dialog-danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.wh-unsaved-dialog-button:active {
+  transform: scale(0.98);
+}
+
+/* Visible keyboard focus */
+.wh-unsaved-dialog-button:focus-visible {
+  outline: 2px solid #38e88a;
+  outline-offset: 3px;
+}
+
+/* Mobile layout */
+@media (max-width: 480px) {
+  .wh-unsaved-dialog {
+    border-radius: 16px;
+  }
+
+  .wh-unsaved-dialog-content {
+    gap: 18px;
+    padding: 21px;
+  }
+
+  .wh-unsaved-dialog-heading h2 {
+    font-size: 19px;
+  }
+
+  .wh-unsaved-dialog-heading p {
+    font-size: 13px;
+  }
+
+  .wh-unsaved-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .wh-unsaved-dialog-button {
+    width: 100%;
+  }
+}
+
+/* Respect operating system reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .wh-unsaved-dialog-button {
+    transition: none;
+  }
+
+  .wh-unsaved-dialog-button:active {
+    transform: none;
+  }
+}
+
+/* Respect saved WattHood accessibility preferences */
+html[data-wh-reduced-motion="reduce"]
+.wh-unsaved-dialog-button {
+  transition: none;
+}
+
+html[data-wh-reduced-motion="reduce"]
+.wh-unsaved-dialog-button:active {
+  transform: none;
+}
