@@ -42,6 +42,7 @@ let accessToken = null;
 let authState = {
   user: null,
   status: "loading",
+  sessionGeneration: 0,
   error: null,
   notice: null,
 };
@@ -88,9 +89,26 @@ const withAuthLock = async (operation) => {
   return navigator.locks.request(AUTH_LOCK_NAME, operation);
 };
 
+// Read the session identity for client-side coordination only
+const getTokenSessionId = (token) => {
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+
+    return typeof payload.sid === "string" && payload.sid ? payload.sid : null;
+  } catch {
+    return null;
+  }
+};
+
 // Save authenticated session in memory
-const saveSession = (data) => {
-  if (typeof data?.accessToken !== "string" || !data?.user?.id) {
+const saveSession = (data, preserveGeneration = false) => {
+  if (
+    typeof data?.accessToken !== "string" ||
+    !data?.user?.id ||
+    !getTokenSessionId(data.accessToken)
+  ) {
     throw new Error("Invalid authentication response");
   }
 
@@ -99,6 +117,10 @@ const saveSession = (data) => {
   updateState({
     user: data.user,
     status: "authenticated",
+    // Token refresh within the same session keeps its generation
+    sessionGeneration: preserveGeneration
+      ? authState.sessionGeneration
+      : authState.sessionGeneration + 1,
     error: null,
     notice: null,
   });
@@ -117,6 +139,7 @@ const clearSession = (
   updateState({
     user: null,
     status,
+    sessionGeneration: authState.sessionGeneration + 1,
     error,
     notice,
   });
@@ -168,7 +191,14 @@ export const restoreSession = () => {
 
 // Logout current browser session
 export const logout = async () => {
+  const expectedGeneration = authState.sessionGeneration;
+
   return withAuthLock(async () => {
+    // Do not let a queued logout terminate a newer local session
+    if (authState.sessionGeneration !== expectedGeneration) {
+      throw new Error("Authentication session changed");
+    }
+
     await logoutUser();
 
     clearSession();
@@ -182,8 +212,10 @@ const runAuthenticatedRequest = async (
   signal,
 ) => {
   const expectedUserId = authState.user?.id;
+  const expectedGeneration = authState.sessionGeneration;
+  const expectedSessionId = getTokenSessionId(accessToken);
 
-  if (!expectedUserId) {
+  if (!expectedUserId || !expectedSessionId) {
     throw new Error("Authentication required");
   }
 
@@ -194,7 +226,9 @@ const runAuthenticatedRequest = async (
     if (
       !accessToken ||
       authState.status !== "authenticated" ||
-      authState.user?.id !== expectedUserId
+      authState.user?.id !== expectedUserId ||
+      authState.sessionGeneration !== expectedGeneration ||
+      getTokenSessionId(accessToken) !== expectedSessionId
     ) {
       throw new Error("Authentication session changed");
     }
@@ -204,7 +238,9 @@ const runAuthenticatedRequest = async (
     }
 
     try {
-      return await operation(accessToken);
+      const result = await operation(accessToken);
+      signal?.throwIfAborted();
+      return result;
     } catch (error) {
       // Retry only authentication failures
       if (error.response?.status !== 401) {
@@ -227,13 +263,16 @@ const runAuthenticatedRequest = async (
       }
 
       // Never retry an old request against a different account
-      if (response.data?.user?.id !== expectedUserId) {
+      if (
+        response.data?.user?.id !== expectedUserId ||
+        getTokenSessionId(response.data?.accessToken) !== expectedSessionId
+      ) {
         clearSession();
 
         throw new Error("Authentication session changed");
       }
 
-      saveSession(response.data);
+      saveSession(response.data, true);
 
       if (verifiedOnly && !authState.user?.emailVerified) {
         throw new Error("Email verification required");
@@ -243,7 +282,9 @@ const runAuthenticatedRequest = async (
 
       // Retry the original request only once
       try {
-        return await operation(accessToken);
+        const result = await operation(accessToken);
+        signal?.throwIfAborted();
+        return result;
       } catch (retryError) {
         if (retryError.response?.status === 401) {
           clearSession();
@@ -260,6 +301,11 @@ export const loadProfile = async () => {
   return runAuthenticatedRequest(async (token) => {
     const response = await getUserProfile(token);
 
+    // Never replace the local user with a different account response
+    if (response.data?.user?.id !== authState.user?.id) {
+      throw new Error("Authentication session changed");
+    }
+
     updateState({
       user: response.data.user,
       error: null,
@@ -273,6 +319,11 @@ export const loadProfile = async () => {
 export const updateProfile = async (profileData) => {
   return runAuthenticatedRequest(async (token) => {
     const response = await updateUserProfile(token, profileData);
+
+    // Never replace the local user with a different account response
+    if (response.data?.user?.id !== authState.user?.id) {
+      throw new Error("Authentication session changed");
+    }
 
     updateState({
       user: response.data.user,
@@ -372,11 +423,7 @@ export const loadDeviceSessions = async (signal) => {
 
 // Prevent device actions if the browser session has changed
 const assertCurrentDeviceSession = (token, expectedSessionId) => {
-  const payload = JSON.parse(
-    atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-  );
-
-  if (!expectedSessionId || payload.sid !== expectedSessionId) {
+  if (!expectedSessionId || getTokenSessionId(token) !== expectedSessionId) {
     throw new Error(
       "Authentication session changed. Refresh your devices and try again.",
     );
