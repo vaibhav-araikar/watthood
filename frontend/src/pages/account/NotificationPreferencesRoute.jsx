@@ -6,6 +6,8 @@ import { getAuthError } from "../../services/auth.service.js";
 
 import NotificationsPage from "./NotificationsPage.jsx";
 
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+
 // import NotificationPreferencesRoute from "../pages/account/NotificationPreferencesRoute.jsx";
 
 // Build a payload containing only changed preferences
@@ -66,6 +68,9 @@ export default function NotificationPreferencesRoute() {
   );
 
   const hasChanges = Object.keys(preferenceChanges).length > 0;
+
+  // Protect unsaved notification preference changes
+  useUnsavedChanges(hasChanges);
 
   // Retrieve saved notification preferences
   useEffect(() => {
