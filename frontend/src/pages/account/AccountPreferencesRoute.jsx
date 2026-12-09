@@ -1,46 +1,29 @@
-﻿import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
 import useAuth from "../../hooks/useAuth.js";
 
-import {
-  getAuthError,
-} from "../../services/auth.service.js";
+import { getAuthError } from "../../services/auth.service.js";
 
-import {
-  SUPPORTED_ACCOUNT_PREFERENCES,
-} from "../../utils/accountPreferences.js";
+import { SUPPORTED_ACCOUNT_PREFERENCES } from "../../utils/accountPreferences.js";
 
 import PreferencesPage from "./PreferencesPage.jsx";
 
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+
 // Build a payload containing only modified preferences
-const getPreferenceChanges = (
-  savedPreferences,
-  draftPreferences,
-) => {
+const getPreferenceChanges = (savedPreferences, draftPreferences) => {
   const changes = {};
 
   if (!savedPreferences || !draftPreferences) {
     return changes;
   }
 
-  for (const group of Object.keys(
-    SUPPORTED_ACCOUNT_PREFERENCES,
-  )) {
+  for (const group of Object.keys(SUPPORTED_ACCOUNT_PREFERENCES)) {
     const groupChanges = {};
 
-    for (const key of Object.keys(
-      SUPPORTED_ACCOUNT_PREFERENCES[group],
-    )) {
-      if (
-        savedPreferences[group][key] !==
-        draftPreferences[group][key]
-      ) {
-        groupChanges[key] =
-          draftPreferences[group][key];
+    for (const key of Object.keys(SUPPORTED_ACCOUNT_PREFERENCES[group])) {
+      if (savedPreferences[group][key] !== draftPreferences[group][key]) {
+        groupChanges[key] = draftPreferences[group][key];
       }
     }
 
@@ -60,47 +43,38 @@ export default function AccountPreferencesRoute() {
     restoreAccountDefaults,
   } = useAuth();
 
-  const [savedPreferences, setSavedPreferences] =
-    useState(null);
+  const [savedPreferences, setSavedPreferences] = useState(null);
 
-  const [draftPreferences, setDraftPreferences] =
-    useState(null);
+  const [draftPreferences, setDraftPreferences] = useState(null);
 
-  const [isLoading, setIsLoading] =
-    useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const [isSaving, setIsSaving] =
-    useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [isResetting, setIsResetting] =
-    useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [successMessage, setSuccessMessage] =
-    useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [loadAttempt, setLoadAttempt] =
-    useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Prevent duplicate save or reset requests
-  const requestInProgress =
-    useRef(false);
+  const requestInProgress = useRef(false);
 
-  const preferenceChanges =
-    getPreferenceChanges(
-      savedPreferences,
-      draftPreferences,
-    );
+  const preferenceChanges = getPreferenceChanges(
+    savedPreferences,
+    draftPreferences,
+  );
 
-  const hasChanges =
-    Object.keys(preferenceChanges).length > 0;
+  const hasChanges = Object.keys(preferenceChanges).length > 0;
+
+  // Protect unsaved account preference changes
+  useUnsavedChanges(hasChanges);
 
   // Retrieve saved account preferences
   useEffect(() => {
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
 
     const loadPreferences = async () => {
       setIsLoading(true);
@@ -110,10 +84,7 @@ export default function AccountPreferencesRoute() {
       setSuccessMessage("");
 
       try {
-        const preferences =
-          await loadAccountPreferences(
-            controller.signal,
-          );
+        const preferences = await loadAccountPreferences(controller.signal);
 
         if (controller.signal.aborted) {
           return;
@@ -132,8 +103,7 @@ export default function AccountPreferencesRoute() {
         setDraftPreferences(null);
 
         setError(
-          getAuthError(requestError) ||
-            "Unable to load account preferences.",
+          getAuthError(requestError) || "Unable to load account preferences.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -148,63 +118,44 @@ export default function AccountPreferencesRoute() {
     return () => {
       controller.abort();
     };
-  }, [
-    loadAccountPreferences,
-    loadAttempt,
-  ]);
+  }, [loadAccountPreferences, loadAttempt]);
 
   // Update the local draft without writing to the database
-  const handlePreferenceChange = (
-    group,
-    key,
-    value,
-  ) => {
-    if (
-      requestInProgress.current ||
-      isLoading
-    ) {
+  const handlePreferenceChange = (group, key, value) => {
+    if (requestInProgress.current || isLoading) {
       return;
     }
 
     // Reject unsupported preference groups and fields
     if (
-      !Object.hasOwn(
-        SUPPORTED_ACCOUNT_PREFERENCES,
-        group,
-      ) ||
-      !Object.hasOwn(
-        SUPPORTED_ACCOUNT_PREFERENCES[group],
-        key,
-      )
+      !Object.hasOwn(SUPPORTED_ACCOUNT_PREFERENCES, group) ||
+      !Object.hasOwn(SUPPORTED_ACCOUNT_PREFERENCES[group], key)
     ) {
       return;
     }
 
     // Validate the exact selected preference value
-    const supportedValues =
-      SUPPORTED_ACCOUNT_PREFERENCES[group][key];
+    const supportedValues = SUPPORTED_ACCOUNT_PREFERENCES[group][key];
 
     if (!supportedValues.includes(value)) {
       return;
     }
 
-    setDraftPreferences(
-      (currentPreferences) => {
-        if (!currentPreferences) {
-          return currentPreferences;
-        }
+    setDraftPreferences((currentPreferences) => {
+      if (!currentPreferences) {
+        return currentPreferences;
+      }
 
-        return {
-          ...currentPreferences,
+      return {
+        ...currentPreferences,
 
-          [group]: {
-            ...currentPreferences[group],
+        [group]: {
+          ...currentPreferences[group],
 
-            [key]: value,
-          },
-        };
-      },
-    );
+          [key]: value,
+        },
+      };
+    });
 
     setError("");
 
@@ -213,11 +164,7 @@ export default function AccountPreferencesRoute() {
 
   // Save only modified account preferences
   const handleSave = async () => {
-    if (
-      requestInProgress.current ||
-      isLoading ||
-      !hasChanges
-    ) {
+    if (requestInProgress.current || isLoading || !hasChanges) {
       return;
     }
 
@@ -230,24 +177,18 @@ export default function AccountPreferencesRoute() {
     setSuccessMessage("");
 
     try {
-      const preferences =
-        await saveAccountPreferences(
-          preferenceChanges,
-        );
+      const preferences = await saveAccountPreferences(preferenceChanges);
 
       // Synchronize the draft with the saved server response
       setSavedPreferences(preferences);
 
       setDraftPreferences(preferences);
 
-      setSuccessMessage(
-        "Account preferences saved successfully.",
-      );
+      setSuccessMessage("Account preferences saved successfully.");
     } catch (requestError) {
       // Keep unsaved preferences available for another attempt
       setError(
-        getAuthError(requestError) ||
-          "Unable to save account preferences.",
+        getAuthError(requestError) || "Unable to save account preferences.",
       );
     } finally {
       requestInProgress.current = false;
@@ -258,11 +199,7 @@ export default function AccountPreferencesRoute() {
 
   // Restore saved account preferences to default values
   const handleReset = async () => {
-    if (
-      requestInProgress.current ||
-      isLoading ||
-      !savedPreferences
-    ) {
+    if (requestInProgress.current || isLoading || !savedPreferences) {
       return;
     }
 
@@ -275,22 +212,18 @@ export default function AccountPreferencesRoute() {
     setSuccessMessage("");
 
     try {
-      const preferences =
-        await restoreAccountDefaults();
+      const preferences = await restoreAccountDefaults();
 
       // Replace both saved and unsaved preference values
       setSavedPreferences(preferences);
 
       setDraftPreferences(preferences);
 
-      setSuccessMessage(
-        "Default account preferences restored.",
-      );
+      setSuccessMessage("Default account preferences restored.");
     } catch (requestError) {
       // Preserve existing preferences when reset fails
       setError(
-        getAuthError(requestError) ||
-          "Unable to reset account preferences.",
+        getAuthError(requestError) || "Unable to reset account preferences.",
       );
     } finally {
       requestInProgress.current = false;
@@ -301,19 +234,13 @@ export default function AccountPreferencesRoute() {
 
   // Retry failed preference retrieval
   const handleRetry = () => {
-    if (
-      requestInProgress.current ||
-      isLoading
-    ) {
+    if (requestInProgress.current || isLoading) {
       return;
     }
 
     setIsLoading(true);
 
-    setLoadAttempt(
-      (currentAttempt) =>
-        currentAttempt + 1,
-    );
+    setLoadAttempt((currentAttempt) => currentAttempt + 1);
   };
 
   return (
