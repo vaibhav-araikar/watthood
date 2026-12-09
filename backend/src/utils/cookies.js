@@ -1,3 +1,5 @@
+import { getSessionId } from "./refreshToken.js";
+
 export const REFRESH_COOKIE_NAME = "watthood_refresh";
 
 // Configure refresh token cookie
@@ -24,4 +26,19 @@ export const setRefreshCookie = (res, refreshToken, expiresAt) => {
 // Remove refresh token cookie
 export const clearRefreshCookie = (res) => {
   res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+};
+
+// Clear only the cookie belonging to the expected session
+export const clearRefreshCookieForSession = (req, res, expectedSessionId) => {
+  const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+
+  const cookieSessionId = getSessionId(refreshToken);
+
+  if (!cookieSessionId || cookieSessionId !== expectedSessionId) {
+    return false;
+  }
+
+  clearRefreshCookie(res);
+
+  return true;
 };

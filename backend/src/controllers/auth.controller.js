@@ -10,6 +10,8 @@ import {
   clearRefreshCookie,
 } from "../utils/cookies.js";
 
+import { getSessionId } from "../utils/refreshToken.js";
+
 // Handle user registration request
 export const register = async (req, res, next) => {
   try {
@@ -106,6 +108,32 @@ export const refresh = async (req, res, next) => {
 
     // Read refresh token from cookie
     const refreshToken = req.cookies[REFRESH_COOKIE_NAME];
+
+    const expectedSessionId = req.body?.expectedSessionId;
+
+    // Validate session identity when provided
+    if (expectedSessionId !== undefined) {
+      if (
+        typeof expectedSessionId !== "string" ||
+        !/^[a-f0-9]{24}$/.test(expectedSessionId)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid session identity",
+        });
+      }
+
+      const cookieSessionId = getSessionId(refreshToken);
+
+      // Prevent stale tabs from refreshing another session
+      if (cookieSessionId && cookieSessionId !== expectedSessionId) {
+        return res.status(409).json({
+          success: false,
+          code: "SESSION_MISMATCH",
+          message: "Your browser session has changed",
+        });
+      }
+    }
 
     const session = await refreshSession(refreshToken);
 

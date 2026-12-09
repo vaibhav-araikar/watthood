@@ -15,8 +15,11 @@ export const loginUser = async (credentials) => {
 };
 
 // Restore or refresh authentication session
-export const refreshUser = async () => {
-  const response = await api.post("/auth/refresh");
+export const refreshUser = async (expectedSessionId) => {
+  const body =
+    expectedSessionId === undefined ? undefined : { expectedSessionId };
+
+  const response = await api.post("/auth/refresh", body);
 
   return response.data;
 };

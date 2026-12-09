@@ -1,14 +1,8 @@
-﻿import {
-  changePasswordSchema,
-} from "../validators/changePassword.validator.js";
+﻿import { changePasswordSchema } from "../validators/changePassword.validator.js";
 
-import {
-  changeUserPassword,
-} from "../services/changePassword.service.js";
+import { changeUserPassword } from "../services/changePassword.service.js";
 
-import {
-  clearRefreshCookie,
-} from "../utils/cookies.js";
+import { clearRefreshCookieForSession } from "../utils/cookies.js";
 
 // Handle authenticated password change request
 export const changePassword = async (req, res, next) => {
@@ -16,9 +10,7 @@ export const changePassword = async (req, res, next) => {
     res.set("Cache-Control", "no-store");
 
     // Validate password change request
-    const result = changePasswordSchema.safeParse(
-      req.body,
-    );
+    const result = changePasswordSchema.safeParse(req.body);
 
     if (!result.success) {
       const errors = result.error.issues.map((issue) => ({
@@ -33,10 +25,7 @@ export const changePassword = async (req, res, next) => {
       });
     }
 
-    const {
-      currentPassword,
-      newPassword,
-    } = result.data;
+    const { currentPassword, newPassword } = result.data;
 
     // Change password using authenticated account information
     const response = await changeUserPassword({
@@ -58,8 +47,7 @@ export const changePassword = async (req, res, next) => {
         case "PASSWORD_REUSED":
           return res.status(400).json({
             success: false,
-            message:
-              "New password must be different from current password",
+            message: "New password must be different from current password",
           });
 
         case "SESSION_INVALID":
@@ -77,8 +65,7 @@ export const changePassword = async (req, res, next) => {
         case "PASSWORD_CHANGE_CONFLICT":
           return res.status(409).json({
             success: false,
-            message:
-              "Account information has changed. Please sign in again.",
+            message: "Account information has changed. Please sign in again.",
           });
 
         default:
@@ -87,13 +74,12 @@ export const changePassword = async (req, res, next) => {
     }
 
     // Clear refresh cookie after successful session revocation
-    clearRefreshCookie(res);
+    clearRefreshCookieForSession(req, res, req.auth.sessionId);
 
     // Require fresh login with updated password
     return res.status(200).json({
       success: true,
-      message:
-        "Password changed successfully. Please sign in again.",
+      message: "Password changed successfully. Please sign in again.",
       data: {
         requiresLogin: true,
       },

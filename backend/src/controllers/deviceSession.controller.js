@@ -7,7 +7,11 @@ import {
   logoutOtherSessions,
 } from "../services/deviceSession.service.js";
 
-import { REFRESH_COOKIE_NAME, clearRefreshCookie } from "../utils/cookies.js";
+import {
+  REFRESH_COOKIE_NAME,
+  clearRefreshCookie,
+  clearRefreshCookieForSession,
+} from "../utils/cookies.js";
 
 import { getSessionId } from "../utils/refreshToken.js";
 
@@ -87,7 +91,7 @@ export const logoutAll = async (req, res, next) => {
     }
 
     // Remove current browser refresh token
-    clearRefreshCookie(res);
+    clearRefreshCookieForSession(req, res, req.auth.sessionId);
 
     return res.status(200).json({
       success: true,

@@ -279,9 +279,13 @@ const runAuthenticatedRequest = async (
 
       // Refresh the session inside the existing authentication lock
       try {
-        response = await refreshUser();
+        response = await refreshUser(expectedSessionId);
       } catch (refreshError) {
-        if (refreshError.response?.status === 401) {
+        if (
+          refreshError.response?.status === 401 ||
+          (refreshError.response?.status === 409 &&
+            refreshError.response?.data?.code === "SESSION_MISMATCH")
+        ) {
           clearSession();
         }
 
