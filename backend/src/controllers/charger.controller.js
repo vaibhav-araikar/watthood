@@ -12,7 +12,14 @@ import {
   updateCharger,
   archiveCharger,
   confirmChargerLocation,
+  submitCharger,
+  updateChargerAvailability,
 } from "../services/charger.service.js";
+
+import {
+  submitChargerSchema,
+  updateChargerAvailabilitySchema,
+} from "../validators/chargerLifecycle.validator.js";
 
 // Return consistent validation errors
 const sendValidationError = (res, error) => {
@@ -35,6 +42,11 @@ const handleChargerError = (error, res, next) => {
     CHARGER_NOT_EDITABLE: 409,
     INVALID_CHARGER: 400,
     CHARGER_LOCATION_CONFLICT: 409,
+    CHARGER_REVISION_CONFLICT: 409,
+    CHARGER_NOT_READY: 400,
+    CHARGER_NOT_APPROVED: 409,
+    CHARGER_LOCATION_NOT_VERIFIED: 409,
+    CHARGER_OCCUPIED: 409,
   };
 
   const status = statuses[error.code];
@@ -47,6 +59,10 @@ const handleChargerError = (error, res, next) => {
     success: false,
     code: error.code,
     message: error.message,
+
+    ...(error.missing && {
+      missing: error.missing,
+    }),
   });
 };
 
@@ -189,6 +205,74 @@ export const confirmMyChargerLocation = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Charger location confirmed successfully",
+
+      data: {
+        charger,
+      },
+    });
+  } catch (error) {
+    return handleChargerError(error, res, next);
+  }
+};
+
+// Submit charger application for independent verification
+export const submitMyCharger = async (req, res, next) => {
+  try {
+    const idResult = chargerIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return sendValidationError(res, idResult.error);
+    }
+
+    const result = submitChargerSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return sendValidationError(res, result.error);
+    }
+
+    const charger = await submitCharger(
+      req.auth.userId,
+      idResult.data,
+      result.data,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Charger submitted for verification",
+
+      data: {
+        charger,
+      },
+    });
+  } catch (error) {
+    return handleChargerError(error, res, next);
+  }
+};
+
+// Update approved charger availability
+export const updateMyChargerAvailability = async (req, res, next) => {
+  try {
+    const idResult = chargerIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return sendValidationError(res, idResult.error);
+    }
+
+    const result = updateChargerAvailabilitySchema.safeParse(req.body);
+
+    if (!result.success) {
+      return sendValidationError(res, result.error);
+    }
+
+    const charger = await updateChargerAvailability(
+      req.auth.userId,
+      idResult.data,
+      result.data,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Charger availability updated successfully",
 
       data: {
         charger,

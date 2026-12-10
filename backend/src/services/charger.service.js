@@ -1,5 +1,8 @@
 import Charger from "../models/charger.model.js";
 import Host from "../models/host.model.js";
+import { getChargerReadiness } from "../utils/chargerReadiness.js";
+
+import { EVIDENCE_TYPES } from "../models/chargerEvidence.schema.js";
 
 // Generate consistent charger application errors
 const chargerError = (code, message) => {
@@ -321,4 +324,226 @@ export const confirmChargerLocation = async (userId, chargerId, data) => {
   }
 
   return formatCharger(charger);
+};
+
+// Retrieve owned charger for lifecycle operations
+const getLifecycleCharger = async (userId, chargerId, expectedUpdatedAt) => {
+  const host = await getApprovedHost(userId);
+
+  const filter = getChargerFilter(host._id, chargerId);
+
+  const charger = await Charger.findOne(filter)
+    .select("+verificationEvidence")
+    .lean();
+
+  if (!charger) {
+    throw chargerError("CHARGER_NOT_FOUND", "Charger not found.");
+  }
+
+  if (charger.updatedAt.getTime() !== new Date(expectedUpdatedAt).getTime()) {
+    throw chargerError(
+      "CHARGER_REVISION_CONFLICT",
+      "Charger information has changed. Refresh and try again.",
+    );
+  }
+
+  return {
+    charger,
+
+    filter: {
+      ...filter,
+      updatedAt: new Date(expectedUpdatedAt),
+    },
+  };
+};
+
+// Require complete charger submission information
+const requireChargerReadiness = (charger) => {
+  const readiness = getChargerReadiness(charger);
+
+  if (!readiness.ready) {
+    const error = chargerError(
+      "CHARGER_NOT_READY",
+      "Complete all required charger information before continuing.",
+    );
+
+    error.missing = readiness.missing;
+
+    throw error;
+  }
+};
+
+// Guard required evidence during atomic lifecycle updates
+const getEvidenceRequirements = () =>
+  Object.fromEntries(
+    EVIDENCE_TYPES.map((type) => [
+      `verificationEvidence.${type}.image`,
+      { $exists: true },
+    ]),
+  );
+
+// Submit a complete charger application for independent review
+export const submitCharger = async (userId, chargerId, data) => {
+  const { charger, filter } = await getLifecycleCharger(
+    userId,
+    chargerId,
+    data.expectedUpdatedAt,
+  );
+
+  if (charger.status !== "draft") {
+    throw chargerError(
+      "CHARGER_NOT_EDITABLE",
+      "Only draft chargers can be submitted.",
+    );
+  }
+
+  requireChargerReadiness(charger);
+
+  // Submit without granting verification or availability
+  const submitted = await Charger.findOneAndUpdate(
+    {
+      ...filter,
+      ...getEvidenceRequirements(),
+
+      status: "draft",
+
+      locationConfirmedAt: charger.locationConfirmedAt,
+
+      "location.coordinates": charger.location.coordinates,
+
+      confirmsSafeAccess: true,
+
+      "configuration.metering.type": {
+        $in: ["integrated", "dedicated_external"],
+      },
+
+      "configuration.safety.acceptsElectricalSafetyRequirements": true,
+
+      "configuration.safety.confirmsEquipmentCondition": true,
+
+      "configuration.safety.agreesToProvideEvidence": true,
+
+      "configuration.operatingHours.0": {
+        $exists: true,
+      },
+    },
+    {
+      $set: {
+        status: "pending_review",
+
+        submittedAt: new Date(),
+
+        locationVerified: false,
+        locationVerifiedAt: null,
+
+        availabilityStatus: "offline",
+
+        acceptInstantBookings: false,
+        acceptScheduledBookings: false,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean();
+
+  if (!submitted) {
+    throw chargerError(
+      "CHARGER_REVISION_CONFLICT",
+      "Charger information has changed. Refresh and try again.",
+    );
+  }
+
+  return formatCharger(submitted);
+};
+
+// Manage operational availability of approved chargers
+export const updateChargerAvailability = async (userId, chargerId, data) => {
+  const { charger, filter } = await getLifecycleCharger(
+    userId,
+    chargerId,
+    data.expectedUpdatedAt,
+  );
+
+  if (charger.status !== "approved") {
+    throw chargerError(
+      "CHARGER_NOT_APPROVED",
+      "Only approved chargers can manage availability.",
+    );
+  }
+
+  // Charging sessions will manage occupied chargers
+  if (charger.availabilityStatus === "occupied") {
+    throw chargerError(
+      "CHARGER_OCCUPIED",
+      "Availability cannot change during an active charging session.",
+    );
+  }
+
+  const allowedStatuses = ["offline", "available", "maintenance"];
+
+  if (!allowedStatuses.includes(data.availabilityStatus)) {
+    throw chargerError(
+      "INVALID_CHARGER",
+      "Invalid charger availability status.",
+    );
+  }
+
+  const activationFilter = {};
+
+  if (data.availabilityStatus === "available") {
+    // Require independent location verification
+    if (
+      charger.locationVerified !== true ||
+      !(charger.locationVerifiedAt instanceof Date) ||
+      !Number.isFinite(charger.locationVerifiedAt.getTime())
+    ) {
+      throw chargerError(
+        "CHARGER_LOCATION_NOT_VERIFIED",
+        "Charger location must be independently verified.",
+      );
+    }
+
+    requireChargerReadiness(charger);
+
+    Object.assign(activationFilter, getEvidenceRequirements(), {
+      locationVerified: true,
+      locationVerifiedAt: charger.locationVerifiedAt,
+    });
+  }
+
+  // Protect charger status and revision during availability changes
+  const updated = await Charger.findOneAndUpdate(
+    {
+      ...filter,
+      ...activationFilter,
+
+      status: "approved",
+
+      availabilityStatus: charger.availabilityStatus,
+    },
+    {
+      $set: {
+        availabilityStatus: data.availabilityStatus,
+
+        // Booking functionality will be enabled in a later module
+        acceptInstantBookings: false,
+        acceptScheduledBookings: false,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean();
+
+  if (!updated) {
+    throw chargerError(
+      "CHARGER_REVISION_CONFLICT",
+      "Charger availability has changed. Refresh and try again.",
+    );
+  }
+
+  return formatCharger(updated);
 };

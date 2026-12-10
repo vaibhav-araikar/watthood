@@ -801,6 +801,305 @@ try {
     "GET", A.token, 404,
   );
 
+  // Verify charger submission and availability lifecycle
+  const lifecycleCreated = await request(
+    "POST",
+    "/chargers",
+    B.token,
+    {
+      ...payload,
+      name: "Lifecycle Test Charger",
+      configuration: configurationPayload,
+    },
+    201,
+  );
+
+  let lifecycle = lifecycleCreated.data.charger;
+
+  const lifecyclePath = `/chargers/${lifecycle.id}`;
+
+  // Reject submission by another host
+  await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    A.token,
+    { expectedUpdatedAt: lifecycle.updatedAt },
+    404,
+  );
+
+  // Reject submission without location and evidence
+  await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    B.token,
+    { expectedUpdatedAt: lifecycle.updatedAt },
+    400,
+  );
+
+  // Prevent unauthorized approval through submission
+  await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    B.token,
+    {
+      expectedUpdatedAt: lifecycle.updatedAt,
+      status: "approved",
+    },
+    400,
+  );
+
+  // Confirm the installed charger location
+  const lifecycleLocation = await request(
+    "POST",
+    `${lifecyclePath}/confirm-location`,
+    B.token,
+    {
+      longitude: 79.0882,
+      latitude: 21.1458,
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+  );
+
+  lifecycle = lifecycleLocation.data.charger;
+
+  // Upload all required verification evidence
+  for (const type of [
+    "charger",
+    "connector",
+    "meter",
+    "installation",
+    "safety_document",
+  ]) {
+    const form = new FormData();
+
+    form.append(
+      "image",
+      new Blob([evidenceImage], {
+        type: "image/jpeg",
+      }),
+      "evidence.jpg",
+    );
+
+    const response = await fetch(
+      `${baseUrl}${lifecyclePath}/evidence/${type}`,
+      {
+        method: "PUT",
+
+        headers: {
+          Origin: origin,
+          Authorization: `Bearer ${B.token}`,
+
+          "X-Charger-Updated-At":
+            lifecycle.updatedAt,
+        },
+
+        body: form,
+
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+
+    const data = await response.json();
+
+    assert.equal(
+      response.status,
+      200,
+      data.message,
+    );
+
+    lifecycle.updatedAt = data.data.updatedAt;
+
+    pass(`Uploaded required ${type} evidence`);
+  }
+
+  // Reject an outdated charger submission request
+  await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    B.token,
+    {
+      expectedUpdatedAt: "2000-01-01T00:00:00.000Z",
+    },
+    409,
+  );
+
+  // Submit the complete charger application
+  const lifecycleSubmitted = await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    B.token,
+    {
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+  );
+
+  lifecycle = lifecycleSubmitted.data.charger;
+
+  assert.equal(lifecycle.status, "pending_review");
+  assert.equal(lifecycle.locationVerified, false);
+  assert.equal(lifecycle.availabilityStatus, "offline");
+  assert.equal(lifecycle.acceptInstantBookings, false);
+  assert.equal(lifecycle.acceptScheduledBookings, false);
+
+  pass("Charger submitted without granting approval or availability");
+
+  // Prevent duplicate submission
+  await request(
+    "POST",
+    `${lifecyclePath}/submit`,
+    B.token,
+    {
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+    409,
+  );
+
+  // Prevent pending chargers from becoming available
+  await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "available",
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+    409,
+  );
+
+  // Prevent editing after actual submission
+  await request(
+    "PATCH",
+    lifecyclePath,
+    B.token,
+    {
+      name: "Unauthorized Edit",
+    },
+    409,
+  );
+
+  // Seed an approval fixture only in the isolated test database
+  let lifecycleFixture = await Charger.findByIdAndUpdate(
+    lifecycle.id,
+    {
+      $set: {
+        status: "approved",
+        reviewedAt: new Date(),
+      },
+    },
+    {
+      returnDocument: "after",
+    },
+  ).lean();
+
+  // Approval without location verification cannot enable availability
+  await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "available",
+
+      expectedUpdatedAt:
+        lifecycleFixture.updatedAt.toISOString(),
+    },
+    409,
+  );
+
+  // Seed independent location verification for integration testing
+  lifecycleFixture = await Charger.findByIdAndUpdate(
+    lifecycle.id,
+    {
+      $set: {
+        locationVerified: true,
+        locationVerifiedAt: new Date(),
+      },
+    },
+    {
+      returnDocument: "after",
+    },
+  ).lean();
+
+  // Enable approved charger availability
+  const lifecycleAvailable = await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "available",
+
+      expectedUpdatedAt:
+        lifecycleFixture.updatedAt.toISOString(),
+    },
+  );
+
+  lifecycle = lifecycleAvailable.data.charger;
+
+  assert.equal(lifecycle.availabilityStatus, "available");
+  assert.equal(lifecycle.acceptInstantBookings, false);
+  assert.equal(lifecycle.acceptScheduledBookings, false);
+
+  pass("Only approved and verified charger can enable availability");
+
+  // Enable maintenance mode
+  const lifecycleMaintenance = await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "maintenance",
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+  );
+
+  lifecycle = lifecycleMaintenance.data.charger;
+
+  assert.equal(
+    lifecycle.availabilityStatus,
+    "maintenance",
+  );
+
+  // Take the charger offline
+  const lifecycleOffline = await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "offline",
+      expectedUpdatedAt: lifecycle.updatedAt,
+    },
+  );
+
+  lifecycle = lifecycleOffline.data.charger;
+
+  assert.equal(lifecycle.availabilityStatus, "offline");
+
+  // Seed an occupied charger state for session protection testing
+  lifecycleFixture = await Charger.findByIdAndUpdate(
+    lifecycle.id,
+    {
+      $set: {
+        availabilityStatus: "occupied",
+      },
+    },
+    {
+      returnDocument: "after",
+    },
+  ).lean();
+
+  // Prevent interruption of occupied charging equipment
+  await request(
+    "PATCH",
+    `${lifecyclePath}/availability`,
+    B.token,
+    {
+      availabilityStatus: "offline",
+
+      expectedUpdatedAt:
+        lifecycleFixture.updatedAt.toISOString(),
+    },
+    409,
+  );
+
   // Seed a submitted state for edit protection testing
   await Charger.updateOne(
     { _id: secondId },

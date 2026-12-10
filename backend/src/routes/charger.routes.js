@@ -7,6 +7,8 @@ import {
   editCharger,
   removeCharger,
   confirmMyChargerLocation,
+  submitMyCharger,
+  updateMyChargerAvailability,
 } from "../controllers/charger.controller.js";
 
 import {
@@ -99,5 +101,27 @@ router.post(
 
 // Manage private charger verification evidence
 router.use("/:id/evidence", chargerEvidenceRoutes);
+
+// Submit charger for independent verification
+router.post(
+  "/:id/submit",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("verified_host"),
+  chargerWriteLimiter,
+  submitMyCharger,
+);
+
+// Manage approved charger availability
+router.patch(
+  "/:id/availability",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("verified_host"),
+  chargerWriteLimiter,
+  updateMyChargerAvailability,
+);
 
 export default router;
