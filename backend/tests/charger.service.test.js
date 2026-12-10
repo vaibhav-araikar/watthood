@@ -203,8 +203,10 @@ test("Reset location verification after address update", async (t) => {
   assert.equal(updates.$set.locationConfirmedAt, null);
   assert.equal(updates.$set.locationSource, "");
 
+  // Reset both location and evidence when charger address changes
   assert.deepEqual(updates.$unset, {
     location: 1,
+    verificationEvidence: 1,
   });
 });
 
@@ -222,7 +224,9 @@ test("Reject editing submitted or approved chargers", async (t) => {
         name: "Unauthorized Update",
       }),
 
-    { code: "CHARGER_NOT_EDITABLE" },
+    {
+      code: "CHARGER_NOT_EDITABLE",
+    },
   );
 });
 
@@ -240,7 +244,9 @@ test("Reject updates to missing or unauthorized chargers", async (t) => {
         name: "Updated Charger",
       }),
 
-    { code: "CHARGER_NOT_FOUND" },
+    {
+      code: "CHARGER_NOT_FOUND",
+    },
   );
 
   assert.equal(lookup.mock.calls[0].arguments[0].hostId, HOST_ID);

@@ -2,11 +2,11 @@ import mongoose from "mongoose";
 
 import chargerConfigurationModelSchema from "./chargerConfiguration.schema.js";
 
-import {
-  chargerConfigurationSchema,
-} from "../validators/chargerConfiguration.validator.js";
+import { chargerConfigurationSchema } from "../validators/chargerConfiguration.validator.js";
 
 import { CONNECTOR_TYPES } from "./vehicle.model.js";
+
+import chargerEvidenceSchema from "./chargerEvidence.schema.js";
 
 // Supported charger application statuses
 export const CHARGER_STATUSES = [
@@ -219,6 +219,15 @@ const chargerSchema = new mongoose.Schema(
     locationVerifiedAt: {
       type: Date,
       default: null,
+    },
+
+    // Store private charger verification evidence
+    verificationEvidence: {
+      type: chargerEvidenceSchema,
+      default: undefined,
+
+      // Never return private evidence in normal charger queries
+      select: false,
     },
 
     // Store equipment, metering, safety and operating hours

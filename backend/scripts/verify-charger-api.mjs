@@ -616,6 +616,191 @@ try {
 
   pass("Equipment, metering and operating hours persisted");
 
+  // Verify private charger evidence operations
+  const { default: sharp } = await import("sharp");
+
+  const evidenceImage = await sharp({
+    create: {
+      width: 800,
+      height: 600,
+      channels: 3,
+      background: "#38E88A",
+    },
+  })
+    .jpeg()
+    .toBuffer();
+
+  const evidencePath =
+    `/chargers/${chargerId}/evidence`;
+
+  const evidenceRevision =
+    configuredDetails.data.charger.updatedAt;
+
+  // Send multipart or binary evidence requests
+  const evidenceRequest = async (
+    method,
+    token,
+    expected,
+    revision,
+    image,
+  ) => {
+    const headers = {
+      Origin: origin,
+      Authorization: `Bearer ${token}`,
+    };
+
+    if (revision) {
+      headers["X-Charger-Updated-At"] = revision;
+    }
+
+    let body;
+
+    if (image !== undefined) {
+      body = new FormData();
+
+      body.append(
+        "image",
+        new Blob([image], {
+          type: "image/jpeg",
+        }),
+        "evidence.jpg",
+      );
+    }
+
+    const response = await fetch(
+      `${baseUrl}${evidencePath}/charger`,
+      {
+        method,
+        headers,
+        body,
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+
+    assert.equal(response.status, expected);
+
+    pass(
+      `${method} ${evidencePath}/charger (${expected})`,
+    );
+
+    return response;
+  };
+
+  // Reject evidence upload by another host
+  await evidenceRequest(
+    "PUT", B.token, 404,
+    evidenceRevision, evidenceImage,
+  );
+
+  // Reject corrupted evidence content
+  await evidenceRequest(
+    "PUT", A.token, 400,
+    evidenceRevision, Buffer.from("invalid"),
+  );
+
+  // Reject outdated evidence upload requests
+  await evidenceRequest(
+    "PUT", A.token, 409,
+    "2000-01-01T00:00:00.000Z", evidenceImage,
+  );
+
+  // Upload valid charger evidence
+  await evidenceRequest(
+    "PUT", A.token, 200,
+    evidenceRevision, evidenceImage,
+  );
+
+  const evidenceList = await request(
+    "GET", evidencePath, A.token,
+  );
+
+  const uploadedEvidence =
+    evidenceList.data.evidence.find(
+      (item) => item.type === "charger",
+    );
+
+  assert.equal(uploadedEvidence.uploaded, true);
+  assert.ok(uploadedEvidence.uploadedAt);
+  assert.equal(uploadedEvidence.image, undefined);
+
+  pass("Evidence metadata returned without private image bytes");
+
+  // Download the private processed photograph
+  const downloadedEvidence = await evidenceRequest(
+    "GET", A.token, 200,
+  );
+
+  assert.equal(
+    downloadedEvidence.headers.get("content-type"),
+    "image/webp",
+  );
+
+  assert.equal(
+    downloadedEvidence.headers.get("cache-control"),
+    "no-store",
+  );
+
+  const downloadedBuffer = Buffer.from(
+    await downloadedEvidence.arrayBuffer(),
+  );
+
+  assert.equal(
+    (await sharp(downloadedBuffer).metadata()).format,
+    "webp",
+  );
+
+  // Reject unauthorized evidence downloads
+  await evidenceRequest(
+    "GET", B.token, 404,
+  );
+
+  // Verify regular charger responses exclude evidence
+  const privateDetails = await request(
+    "GET", `/chargers/${chargerId}`, A.token,
+  );
+
+  assert.equal(
+    privateDetails.data.charger.verificationEvidence,
+    undefined,
+  );
+
+  // Changing equipment invalidates previous evidence
+  const equipmentChanged = await request(
+    "PATCH", `/chargers/${chargerId}`, A.token,
+    { powerKW: 7.4 },
+  );
+
+  const resetEvidence = await request(
+    "GET", evidencePath, A.token,
+  );
+
+  assert.ok(
+    resetEvidence.data.evidence.every(
+      (item) => item.uploaded === false,
+    ),
+  );
+
+  pass("Equipment update invalidates previous evidence");
+
+  // Upload evidence for the updated equipment
+  const uploadedAgain = await evidenceRequest(
+    "PUT", A.token, 200,
+    equipmentChanged.data.charger.updatedAt,
+    evidenceImage,
+  );
+
+  const uploadedAgainData = await uploadedAgain.json();
+
+  // Remove uploaded evidence
+  await evidenceRequest(
+    "DELETE", A.token, 200,
+    uploadedAgainData.data.updatedAt,
+  );
+
+  await evidenceRequest(
+    "GET", A.token, 404,
+  );
+
   // Seed a submitted state for edit protection testing
   await Charger.updateOne(
     { _id: secondId },

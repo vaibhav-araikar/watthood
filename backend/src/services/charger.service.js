@@ -55,7 +55,6 @@ const formatCharger = (charger) => {
     locationVerified: charger.locationVerified,
     locationVerifiedAt: charger.locationVerifiedAt,
     configuration: charger.configuration ?? null,
-
     landmark: charger.landmark,
     accessInstructions: charger.accessInstructions,
     confirmsSafeAccess: charger.confirmsSafeAccess,
@@ -171,6 +170,23 @@ export const updateCharger = async (userId, chargerId, data) => {
     };
   }
 
+  // Reset evidence when installation details change
+  const evidenceSensitiveFields = [
+    "address",
+    "chargingType",
+    "connectorTypes",
+    "powerKW",
+    "configuration",
+    "confirmsSafeAccess",
+  ];
+
+  if (evidenceSensitiveFields.some((field) => Object.hasOwn(updates, field))) {
+    changes.$unset = {
+      ...changes.$unset,
+      verificationEvidence: 1,
+    };
+  }
+
   // Only draft chargers can be edited
   const charger = await Charger.findOneAndUpdate(
     {
@@ -272,6 +288,10 @@ export const confirmChargerLocation = async (userId, chargerId, data) => {
         locationVerified: false,
 
         locationVerifiedAt: null,
+      },
+
+      $unset: {
+        verificationEvidence: 1,
       },
     },
     {

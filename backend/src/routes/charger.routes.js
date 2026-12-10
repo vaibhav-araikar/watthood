@@ -22,6 +22,8 @@ import {
   chargerWriteLimiter,
 } from "../middleware/chargerRateLimit.middleware.js";
 
+import chargerEvidenceRoutes from "./chargerEvidence.routes.js";
+
 const router = express.Router();
 
 // Prevent caching of private charger information
@@ -94,5 +96,8 @@ router.post(
   chargerWriteLimiter,
   confirmMyChargerLocation,
 );
+
+// Manage private charger verification evidence
+router.use("/:id/evidence", chargerEvidenceRoutes);
 
 export default router;
