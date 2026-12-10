@@ -8,6 +8,7 @@ import NotificationPreference from "./models/notificationPreference.model.js";
 import AccountPreference from "./models/accountPreference.model.js";
 import Vehicle from "./models/vehicle.model.js";
 import Host from "./models/host.model.js";
+import Charger from "./models/charger.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -64,6 +65,11 @@ const startServer = async () => {
     await Host.createIndexes();
 
     console.log("Host indexes initialized successfully");
+
+    // Initialize charger and geospatial indexes
+    await Charger.createIndexes();
+
+    console.log("Charger indexes initialized successfully");
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);

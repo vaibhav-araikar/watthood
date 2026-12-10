@@ -7,6 +7,7 @@ import { HEALTH_ROUTE } from "@watthood/shared";
 import authRoutes from "./routes/auth.routes.js";
 import vehicleRoutes from "./routes/vehicle.routes.js";
 import hostRoutes from "./routes/host.routes.js";
+import chargerRoutes from "./routes/charger.routes.js";
 import cookieParser from "cookie-parser";
 
 import { notFound, errorHandler } from "./middleware/error.middleware.js";
@@ -65,6 +66,7 @@ if (process.env.NODE_ENV === "development") {
   app.use("/api/v1/auth", authRoutes);
   app.use("/api/v1/vehicles", vehicleRoutes);
   app.use("/api/v1/hosts", hostRoutes);
+  app.use("/api/v1/chargers", chargerRoutes);
 }
 
 // Error handling middleware
