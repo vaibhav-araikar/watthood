@@ -1,4 +1,4 @@
-﻿.wh-confirm-modal {
+.wh-confirm-modal {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -141,5 +141,30 @@
 @media (prefers-reduced-motion: reduce) {
   .wh-confirm-modal[open] {
     animation: none;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-confirm-modal {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.wh-confirm-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wh-confirm-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 360px) {
+  .wh-confirm-modal {
+    padding: 16px;
+  }
+
+  .wh-confirm-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

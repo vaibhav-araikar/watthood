@@ -1,4 +1,4 @@
-﻿/* Unsaved changes modal */
+/* Unsaved changes modal */
 .wh-unsaved-dialog {
   position: fixed;
   inset: 0;
@@ -195,4 +195,17 @@ html[data-wh-reduced-motion="reduce"]
 html[data-wh-reduced-motion="reduce"]
 .wh-unsaved-dialog-button:active {
   transform: none;
+}
+
+/* WattHood responsive foundation */
+.wh-unsaved-dialog-content,
+.wh-unsaved-dialog-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .wh-unsaved-dialog-content {
+    padding: 16px;
+  }
 }

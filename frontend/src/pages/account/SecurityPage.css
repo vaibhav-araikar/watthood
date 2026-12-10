@@ -1,4 +1,4 @@
-﻿/* Account security page */
+/* Account security page */
 .wh-security-page {
   width: 100%;
   min-width: 0;
@@ -373,6 +373,25 @@
 
 @media (max-width: 400px) {
   .wh-security-save {
+    min-width: 0;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-security-field,
+.wh-security-input,
+.wh-security-header > div {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .wh-security-input input {
+    font-size: 16px;
+  }
+
+  .wh-security-actions > button {
+    flex: 1 1 130px;
+    min-height: 44px;
     min-width: 0;
   }
 }

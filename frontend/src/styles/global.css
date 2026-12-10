@@ -55,3 +55,35 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* WattHood responsive foundation */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+body {
+  overflow-wrap: anywhere;
+}
+
+img, video, canvas {
+  max-width: 100%;
+}
+
+input, select, textarea, button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+fieldset {
+  min-inline-size: 0;
+}

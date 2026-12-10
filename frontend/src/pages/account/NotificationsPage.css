@@ -1,4 +1,4 @@
-﻿/* Notification preferences page */
+/* Notification preferences page */
 .wh-notifications-page {
   --notification-primary: #38e88a;
   --notification-hover: #24c875;
@@ -538,5 +538,33 @@
   .wh-notification-primary-button,
   .wh-notification-secondary-button {
     transition: none;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-notifications-header > div,
+.wh-notification-card,
+.wh-notification-footer-actions,
+.wh-notification-confirmation-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .wh-notification-footer-actions,
+  .wh-notification-confirmation-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wh-notification-primary-button,
+  .wh-notification-secondary-button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .wh-notification-footer-actions,
+  .wh-notification-confirmation-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

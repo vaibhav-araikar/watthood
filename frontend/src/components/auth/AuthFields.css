@@ -48,3 +48,50 @@
 @media (min-width:861px) and (max-height:780px) { .wh-auth-heading { margin-bottom: 13px; } .wh-auth-form { gap: 9px; } .wh-field { gap: 4px; } .wh-field input,.wh-field select { height: 40px; } .wh-auth-switch { margin-top: 12px; } }
 .wh-phone-grid { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); gap: 9px; }
 @media (max-width: 460px) { .wh-phone-grid { grid-template-columns: 1fr; } }
+
+/* WattHood responsive foundation */
+.wh-auth-form,
+.wh-field,
+.wh-phone-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wh-auth-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wh-phone-wrap input {
+  flex: 1 1 0;
+}
+
+.wh-dial {
+  flex-shrink: 0;
+}
+
+.wh-mode {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 860px) {
+  .wh-field input,
+  .wh-field select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .wh-eye {
+    width: 44px;
+    height: 44px;
+    right: 2px;
+  }
+
+  .wh-field input.wh-has-icon,
+  .wh-field input[type="password"] {
+    padding-right: 48px;
+  }
+
+  .wh-mode button {
+    min-height: 44px;
+  }
+}

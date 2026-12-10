@@ -1,4 +1,4 @@
-﻿.wh-foundation-account {
+.wh-foundation-account {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -90,5 +90,21 @@
 
   .wh-foundation-account-actions > a {
     flex: 1;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-foundation-account,
+.wh-foundation-account-user,
+.wh-foundation-account-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .wh-foundation-account-actions > a {
+    flex: 1 1 130px;
+    min-width: 0;
+    text-align: center;
   }
 }

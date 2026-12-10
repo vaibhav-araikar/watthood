@@ -211,3 +211,27 @@
     transform: translateY(0);
   }
 }
+
+/* WattHood responsive foundation */
+.wh-verify-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 480px) {
+  .wh-verify-step {
+    flex-wrap: wrap;
+  }
+
+  .wh-step-status {
+    margin-left: auto;
+  }
+
+  .wh-verify-secondary {
+    min-height: 44px;
+  }
+
+  .wh-otp-field input {
+    font-size: 22px;
+    letter-spacing: 0.28em;
+  }
+}

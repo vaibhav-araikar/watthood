@@ -1,4 +1,4 @@
-﻿/* Active devices page */
+/* Active devices page */
 .wh-devices-page {
   width: 100%;
   min-width: 0;
@@ -503,5 +503,27 @@
   .wh-devices-page *::after {
     animation: none;
     transition: none;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-devices-page,
+.wh-device-card,
+.wh-device-card-details,
+.wh-devices-stats {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .wh-devices-refresh,
+  .wh-device-danger-button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .wh-devices-stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

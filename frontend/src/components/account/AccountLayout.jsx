@@ -1,10 +1,10 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import useProfilePhoto from "../../hooks/useProfilePhoto.js";
 import useProfileSync from "../../hooks/useProfileSync.js";
 
 import { useAccountUnsavedChangesGuard } from "../../hooks/useUnsavedChanges.js";
 
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router";
 
 import {
   Zap,
@@ -15,6 +15,8 @@ import {
   Bell,
   Settings,
   CarFront,
+  ChevronDown,
+  ChevronUp,
   LogOut,
   LoaderCircle,
   RefreshCw,
@@ -82,6 +84,16 @@ const AccountLayout = () => {
   const unsavedChangesGuard = useAccountUnsavedChangesGuard(user.id);
 
   const navigate = useNavigate();
+
+  const { pathname } = useLocation();
+
+  const [menuPath, setMenuPath] = useState(null);
+
+  const activeItem = navigationItems.find((item) => item.path === pathname);
+
+  const ActiveIcon = activeItem?.icon ?? Settings;
+
+  const menuOpen = menuPath === pathname;
 
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -174,6 +186,27 @@ const AccountLayout = () => {
 
         <div className="wh-account-grid">
           <aside className="wh-account-sidebar">
+            {/* Compact navigation for mobile and tablet */}
+            <button
+              type="button"
+              className="wh-account-mobile-menu"
+              aria-expanded={menuOpen}
+              aria-controls="wh-account-menu-body"
+              onClick={() => setMenuPath(menuOpen ? null : pathname)}
+            >
+              <ActiveIcon size={19} aria-hidden="true" />
+              <span>{activeItem?.label ?? "Account menu"}</span>
+              {menuOpen ? (
+                <ChevronUp size={19} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={19} aria-hidden="true" />
+              )}
+            </button>
+
+            <div
+              id="wh-account-menu-body"
+              className={`wh-account-menu-body ${menuOpen ? "is-open" : ""}`}
+            >
             <nav aria-label="Account settings">
               {navigationItems.map((item) => {
                 const Icon = item.icon;
@@ -198,6 +231,7 @@ const AccountLayout = () => {
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    onClick={() => setMenuPath(null)}
                     className={({ isActive }) =>
                       `wh-account-nav-item ${isActive ? "is-active" : ""}`
                     }
@@ -232,6 +266,7 @@ const AccountLayout = () => {
                 {error}
               </p>
             )}
+            </div>
           </aside>
 
           <section className="wh-account-content">

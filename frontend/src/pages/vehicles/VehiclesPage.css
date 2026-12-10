@@ -541,3 +541,78 @@
 html[data-wh-reduced-motion="reduce"] .wh-vehicles-page * {
   transition: none !important;
 }
+
+/* WattHood responsive foundation */
+.wh-vehicles-page,
+.wh-vehicle-grid,
+.wh-vehicle-card,
+.wh-vehicle-form-card,
+.wh-vehicle-form-grid,
+.wh-vehicle-specifications,
+.wh-vehicle-specification,
+.wh-vehicles-heading > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wh-vehicles-page {
+  width: 100%;
+}
+
+.wh-vehicle-field,
+.wh-vehicle-form-heading > div,
+.wh-connector-option {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .wh-vehicle-grid,
+  .wh-vehicle-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wh-vehicle-card,
+  .wh-vehicle-form-card,
+  .wh-vehicles-heading .wh-vehicle-primary {
+    width: 100%;
+  }
+
+  .wh-vehicle-identity {
+    min-width: 0;
+  }
+
+  .wh-vehicle-primary,
+  .wh-vehicle-secondary,
+  .wh-vehicle-icon-button {
+    min-height: 44px;
+  }
+
+  .wh-vehicle-icon-button {
+    width: 44px;
+    flex-shrink: 0;
+  }
+
+  .wh-vehicle-form-actions {
+    flex-wrap: wrap;
+  }
+
+  .wh-vehicle-field input,
+  .wh-vehicle-field select {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .wh-vehicle-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wh-vehicle-icon-actions {
+    justify-content: flex-end;
+  }
+
+  .wh-vehicle-form-actions > button {
+    flex-basis: 100%;
+  }
+}

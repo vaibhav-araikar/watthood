@@ -1,4 +1,4 @@
-﻿/* Account preferences page layout */
+/* Account preferences page layout */
 .wh-preferences-page {
   --wh-pref-primary: #38e88a;
   --wh-pref-hover: #24c875;
@@ -580,5 +580,25 @@
 
   .wh-preferences-button:hover {
     transform: none;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-preferences-header > div,
+.wh-preference-section-body,
+.wh-preferences-footer-actions,
+.wh-preferences-confirmation-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .wh-preferences-footer-actions,
+  .wh-preferences-confirmation-actions {
+    flex-wrap: wrap;
+  }
+
+  .wh-preferences-button {
+    min-height: 44px;
   }
 }

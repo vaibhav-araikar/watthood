@@ -1,4 +1,4 @@
-﻿.wh-account-layout {
+.wh-account-layout {
   min-height: 100dvh;
   background: #080d0b;
   color: #ffffff;
@@ -307,5 +307,177 @@
 @media (prefers-reduced-motion: reduce) {
   .wh-account-refresh {
     transition: none;
+  }
+}
+
+/* Responsive account layout width protection */
+
+@media (max-width: 900px) {
+  .wh-account-layout,
+  .wh-account-header,
+  .wh-account-header-inner,
+  .wh-account-main,
+  .wh-account-heading,
+  .wh-account-grid,
+  .wh-account-sidebar,
+  .wh-account-content {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .wh-account-grid {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wh-account-sidebar,
+  .wh-account-content {
+    width: 100%;
+  }
+
+  .wh-account-heading-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .wh-account-main {
+    width: 100%;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .wh-account-heading-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wh-account-header-user {
+    min-width: 0;
+  }
+
+  .wh-account-header-user span {
+    overflow-wrap: anywhere;
+  }
+
+  .wh-account-sidebar nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wh-account-nav-item {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+/* WattHood responsive foundation */
+.wh-account-layout,
+.wh-account-grid,
+.wh-account-sidebar,
+.wh-account-content,
+.wh-account-menu-body,
+.wh-account-heading-row > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wh-account-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wh-account-mobile-menu {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .wh-account-main {
+    padding: 24px clamp(12px, 4vw, 24px) 32px;
+  }
+
+  .wh-account-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .wh-account-sidebar {
+    padding: 8px;
+    border-radius: 14px;
+  }
+
+  .wh-account-mobile-menu {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: #203229;
+    color: #38e88a;
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .wh-account-mobile-menu span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wh-account-mobile-menu svg {
+    flex-shrink: 0;
+  }
+
+  .wh-account-menu-body:not(.is-open) {
+    display: none;
+  }
+
+  .wh-account-menu-body.is-open {
+    margin-top: 8px;
+  }
+
+  .wh-account-sidebar nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  .wh-account-nav-item {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .wh-account-heading {
+    margin: 16px 0 20px;
+  }
+
+  .wh-account-refresh {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .wh-account-header-inner {
+    padding: 10px 16px;
+    gap: 12px;
+  }
+
+  .wh-account-brand {
+    font-size: 20px;
+  }
+
+  .wh-account-brand-icon {
+    flex-shrink: 0;
+  }
+
+  .wh-account-heading-row {
+    gap: 12px;
   }
 }
