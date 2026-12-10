@@ -14,6 +14,7 @@ import {
   Smartphone,
   Bell,
   Settings,
+  CarFront,
   LogOut,
   LoaderCircle,
   RefreshCw,
@@ -59,6 +60,12 @@ const navigationItems = [
     label: "Preferences",
     path: "/account/preferences",
     icon: Settings,
+    available: true,
+  },
+  {
+    label: "My Vehicles",
+    path: "/account/vehicles",
+    icon: CarFront,
     available: true,
   },
 ];

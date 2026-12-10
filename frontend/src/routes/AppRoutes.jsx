@@ -1,4 +1,5 @@
 ﻿import { lazy, Suspense } from "react";
+
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -11,27 +12,47 @@ import App from "../App.jsx";
 import AuthTestPage from "../pages/AuthTestPage.jsx";
 import FoundationPage from "../pages/FoundationPage";
 import NotFoundPage from "../pages/NotFoundPage";
-const SecurityPage = lazyRoute(() => import("../pages/account/SecurityPage.jsx"));
-const DevicesPage = lazyRoute(() => import("../pages/account/DevicesPage.jsx"));
 
 import AuthLayout from "../components/auth/AuthLayout.jsx";
-
-const LoginPage = lazyRoute(() => import("../pages/auth/LoginPage.jsx"));
-const RegisterPage = lazyRoute(() => import("../pages/auth/RegisterPage.jsx"));
-const VerifyPage = lazyRoute(() => import("../pages/auth/VerifyPage.jsx"));
-
-const ForgotPasswordPage = lazyRoute(() => import("../pages/auth/ForgotPasswordPage.jsx"));
-const ResetPasswordPage = lazyRoute(() => import("../pages/auth/ResetPasswordPage.jsx"));
 
 import ProtectedRoute from "./ProtectedRoute.jsx";
 
 import AccountLayout from "../components/account/AccountLayout.jsx";
 
+const SecurityPage = lazyRoute(
+  () => import("../pages/account/SecurityPage.jsx"),
+);
+
+const DevicesPage = lazyRoute(() => import("../pages/account/DevicesPage.jsx"));
+
+const LoginPage = lazyRoute(() => import("../pages/auth/LoginPage.jsx"));
+
+const RegisterPage = lazyRoute(() => import("../pages/auth/RegisterPage.jsx"));
+
+const VerifyPage = lazyRoute(() => import("../pages/auth/VerifyPage.jsx"));
+
+const ForgotPasswordPage = lazyRoute(
+  () => import("../pages/auth/ForgotPasswordPage.jsx"),
+);
+
+const ResetPasswordPage = lazyRoute(
+  () => import("../pages/auth/ResetPasswordPage.jsx"),
+);
+
 const ProfilePage = lazyRoute(() => import("../pages/account/ProfilePage.jsx"));
 
-const NotificationPreferencesRoute = lazyRoute(() => import("../pages/account/NotificationPreferencesRoute.jsx"));
+const NotificationPreferencesRoute = lazyRoute(
+  () => import("../pages/account/NotificationPreferencesRoute.jsx"),
+);
 
-const AccountPreferencesRoute = lazyRoute(() => import("../pages/account/AccountPreferencesRoute.jsx"));
+const AccountPreferencesRoute = lazyRoute(
+  () => import("../pages/account/AccountPreferencesRoute.jsx"),
+);
+
+// Lazy load vehicle management page
+const VehiclesPage = lazyRoute(
+  () => import("../pages/vehicles/VehiclesPage.jsx"),
+);
 
 // Create the application data router once
 const router = createBrowserRouter(
@@ -80,6 +101,9 @@ const router = createBrowserRouter(
 
           {/* Account preferences page */}
           <Route path="preferences" element={<AccountPreferencesRoute />} />
+
+          {/* Vehicle management page */}
+          <Route path="vehicles" element={<VehiclesPage />} />
         </Route>
       </Route>
 
@@ -90,7 +114,6 @@ const router = createBrowserRouter(
 
 export default router;
 
-
 // Load route modules only when required
 function lazyRoute(loadPage) {
   const Page = lazy(loadPage);
@@ -99,12 +122,9 @@ function lazyRoute(loadPage) {
     return (
       <Suspense
         fallback={
-          <main
-            className="wh-route-state"
-            role="status"
-            aria-live="polite"
-          >
+          <main className="wh-route-state" role="status" aria-live="polite">
             <h2>Loading WattHood</h2>
+
             <p>Getting your page ready...</p>
           </main>
         }

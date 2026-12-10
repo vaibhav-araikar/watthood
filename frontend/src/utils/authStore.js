@@ -35,6 +35,15 @@ import {
 
 import { readAccountPreferences } from "./accountPreferences.js";
 
+import {
+  getVehicles,
+  getVehicle,
+  createVehicle,
+  updateVehicle,
+  archiveVehicle,
+  setDefaultVehicle,
+} from "../services/vehicle.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -609,3 +618,57 @@ export const restoreAccountDefaults = async () => {
     true,
   );
 };
+
+// Retrieve vehicles using authenticated session
+export const loadVehicles = (signal) =>
+  runAuthenticatedRequest(
+    async (token) => {
+      const response = await getVehicles(token, signal);
+
+      return response.data.vehicles;
+    },
+    true,
+    signal,
+  );
+
+// Retrieve individual vehicle information
+export const loadVehicle = (vehicleId, signal) =>
+  runAuthenticatedRequest(
+    async (token) => {
+      const response = await getVehicle(token, vehicleId, signal);
+
+      return response.data.vehicle;
+    },
+    true,
+    signal,
+  );
+
+// Register an electric vehicle
+export const addVehicle = (vehicleData) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await createVehicle(token, vehicleData);
+
+    return response.data.vehicle;
+  }, true);
+
+// Update electric vehicle information
+export const editVehicle = (vehicleId, vehicleData) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await updateVehicle(token, vehicleId, vehicleData);
+
+    return response.data.vehicle;
+  }, true);
+
+// Archive registered vehicle
+export const removeVehicle = (vehicleId) =>
+  runAuthenticatedRequest(async (token) => {
+    return archiveVehicle(token, vehicleId);
+  }, true);
+
+// Update preferred electric vehicle
+export const selectDefaultVehicle = (vehicleId) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await setDefaultVehicle(token, vehicleId);
+
+    return response.data.vehicle;
+  }, true);
