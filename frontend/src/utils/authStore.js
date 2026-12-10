@@ -44,6 +44,13 @@ import {
   setDefaultVehicle,
 } from "../services/vehicle.service.js";
 
+import {
+  getHostApplication,
+  createHostApplication,
+  updateHostApplication,
+  submitHostApplication,
+} from "../services/host.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -671,4 +678,40 @@ export const selectDefaultVehicle = (vehicleId) =>
     const response = await setDefaultVehicle(token, vehicleId);
 
     return response.data.vehicle;
+  }, true);
+
+// Retrieve host application using authenticated session
+export const loadHostApplication = (signal) =>
+  runAuthenticatedRequest(
+    async (token) => {
+      const response = await getHostApplication(token, signal);
+
+      return response.data.application;
+    },
+    true,
+    signal,
+  );
+
+// Save a new host application draft
+export const addHostApplication = (data) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await createHostApplication(token, data);
+
+    return response.data.application;
+  }, true);
+
+// Update saved host application information
+export const editHostApplication = (data) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await updateHostApplication(token, data);
+
+    return response.data.application;
+  }, true);
+
+// Submit saved application for verification
+export const sendHostApplication = () =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await submitHostApplication(token);
+
+    return response.data;
   }, true);

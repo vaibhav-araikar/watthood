@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import useProfilePhoto from "../../hooks/useProfilePhoto.js";
 import useProfileSync from "../../hooks/useProfileSync.js";
 
@@ -15,6 +15,7 @@ import {
   Bell,
   Settings,
   CarFront,
+  House,
   ChevronDown,
   ChevronUp,
   LogOut,
@@ -68,6 +69,12 @@ const navigationItems = [
     label: "My Vehicles",
     path: "/account/vehicles",
     icon: CarFront,
+    available: true,
+  },
+  {
+    label: "Become a Host",
+    path: "/account/host",
+    icon: House,
     available: true,
   },
 ];
@@ -195,7 +202,9 @@ const AccountLayout = () => {
               onClick={() => setMenuPath(menuOpen ? null : pathname)}
             >
               <ActiveIcon size={19} aria-hidden="true" />
+
               <span>{activeItem?.label ?? "Account menu"}</span>
+
               {menuOpen ? (
                 <ChevronUp size={19} aria-hidden="true" />
               ) : (
@@ -207,65 +216,65 @@ const AccountLayout = () => {
               id="wh-account-menu-body"
               className={`wh-account-menu-body ${menuOpen ? "is-open" : ""}`}
             >
-            <nav aria-label="Account settings">
-              {navigationItems.map((item) => {
-                const Icon = item.icon;
+              <nav aria-label="Account settings">
+                {navigationItems.map((item) => {
+                  const Icon = item.icon;
 
-                if (!item.available) {
+                  if (!item.available) {
+                    return (
+                      <button
+                        key={item.path}
+                        type="button"
+                        className="wh-account-nav-item"
+                        disabled
+                        title="Coming soon"
+                      >
+                        <Icon size={19} />
+
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  }
+
                   return (
-                    <button
+                    <NavLink
                       key={item.path}
-                      type="button"
-                      className="wh-account-nav-item"
-                      disabled
-                      title="Coming soon"
+                      to={item.path}
+                      onClick={() => setMenuPath(null)}
+                      className={({ isActive }) =>
+                        `wh-account-nav-item ${isActive ? "is-active" : ""}`
+                      }
                     >
                       <Icon size={19} />
 
                       <span>{item.label}</span>
-                    </button>
+                    </NavLink>
                   );
-                }
+                })}
+              </nav>
 
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setMenuPath(null)}
-                    className={({ isActive }) =>
-                      `wh-account-nav-item ${isActive ? "is-active" : ""}`
-                    }
-                  >
-                    <Icon size={19} />
+              <div className="wh-account-sidebar-divider" />
 
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
+              <button
+                type="button"
+                className="wh-account-logout"
+                onClick={handleLogoutRequest}
+                disabled={loggingOut}
+              >
+                {loggingOut ? (
+                  <LoaderCircle size={19} className="wh-route-spinner" />
+                ) : (
+                  <LogOut size={19} />
+                )}
 
-            <div className="wh-account-sidebar-divider" />
+                <span>{loggingOut ? "Signing out..." : "Sign out"}</span>
+              </button>
 
-            <button
-              type="button"
-              className="wh-account-logout"
-              onClick={handleLogoutRequest}
-              disabled={loggingOut}
-            >
-              {loggingOut ? (
-                <LoaderCircle size={19} className="wh-route-spinner" />
-              ) : (
-                <LogOut size={19} />
+              {error && (
+                <p className="wh-account-error" role="alert">
+                  {error}
+                </p>
               )}
-
-              <span>{loggingOut ? "Signing out..." : "Sign out"}</span>
-            </button>
-
-            {error && (
-              <p className="wh-account-error" role="alert">
-                {error}
-              </p>
-            )}
             </div>
           </aside>
 
