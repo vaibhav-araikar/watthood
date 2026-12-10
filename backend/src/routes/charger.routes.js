@@ -6,6 +6,7 @@ import {
   getChargerDetails,
   editCharger,
   removeCharger,
+  confirmMyChargerLocation,
 } from "../controllers/charger.controller.js";
 
 import {
@@ -81,6 +82,17 @@ router.delete(
   requireRoles("verified_host"),
   chargerWriteLimiter,
   removeCharger,
+);
+
+// Confirm fixed charger installation coordinates
+router.post(
+  "/:id/confirm-location",
+  requireTrustedOrigin,
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("verified_host"),
+  chargerWriteLimiter,
+  confirmMyChargerLocation,
 );
 
 export default router;

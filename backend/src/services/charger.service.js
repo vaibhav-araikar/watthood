@@ -236,3 +236,66 @@ export const archiveCharger = async (userId, chargerId) => {
 
   return true;
 };
+
+// Confirm the fixed charger location selected by its owner
+export const confirmChargerLocation = async (userId, chargerId, data) => {
+  const host = await getApprovedHost(userId);
+
+  const filter = getChargerFilter(host._id, chargerId);
+
+  // Confirm location only for the current charger draft
+  const charger = await Charger.findOneAndUpdate(
+    {
+      ...filter,
+
+      status: "draft",
+
+      updatedAt: new Date(data.expectedUpdatedAt),
+    },
+    {
+      $set: {
+        location: {
+          type: "Point",
+
+          // GeoJSON requires longitude before latitude
+          coordinates: [data.longitude, data.latitude],
+        },
+
+        locationSource: "host_pin",
+
+        locationConfirmedAt: new Date(),
+
+        // Host confirmation is not independent verification
+        locationVerified: false,
+
+        locationVerifiedAt: null,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean();
+
+  if (!charger) {
+    const existing = await Charger.findOne(filter).lean();
+
+    if (!existing) {
+      throw chargerError("CHARGER_NOT_FOUND", "Charger not found.");
+    }
+
+    if (existing.status !== "draft") {
+      throw chargerError(
+        "CHARGER_NOT_EDITABLE",
+        "Only draft charger locations can be confirmed.",
+      );
+    }
+
+    throw chargerError(
+      "CHARGER_LOCATION_CONFLICT",
+      "Charger information has changed. Refresh before confirming its location.",
+    );
+  }
+
+  return formatCharger(charger);
+};

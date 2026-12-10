@@ -2,6 +2,7 @@ import {
   createChargerSchema,
   updateChargerSchema,
   chargerIdSchema,
+  confirmChargerLocationSchema,
 } from "../validators/charger.validator.js";
 
 import {
@@ -10,6 +11,7 @@ import {
   getCharger,
   updateCharger,
   archiveCharger,
+  confirmChargerLocation,
 } from "../services/charger.service.js";
 
 // Return consistent validation errors
@@ -32,6 +34,7 @@ const handleChargerError = (error, res, next) => {
     CHARGER_NOT_FOUND: 404,
     CHARGER_NOT_EDITABLE: 409,
     INVALID_CHARGER: 400,
+    CHARGER_LOCATION_CONFLICT: 409,
   };
 
   const status = statuses[error.code];
@@ -156,6 +159,40 @@ export const removeCharger = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Charger removed successfully",
+    });
+  } catch (error) {
+    return handleChargerError(error, res, next);
+  }
+};
+
+// Confirm the installed location of charging equipment
+export const confirmMyChargerLocation = async (req, res, next) => {
+  try {
+    const idResult = chargerIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return sendValidationError(res, idResult.error);
+    }
+
+    const result = confirmChargerLocationSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return sendValidationError(res, result.error);
+    }
+
+    const charger = await confirmChargerLocation(
+      req.auth.userId,
+      idResult.data,
+      result.data,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Charger location confirmed successfully",
+
+      data: {
+        charger,
+      },
     });
   } catch (error) {
     return handleChargerError(error, res, next);

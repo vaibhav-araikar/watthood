@@ -68,3 +68,14 @@ export const updateChargerSchema = createChargerSchema
 export const chargerIdSchema = z
   .string()
   .regex(/^[a-fA-F0-9]{24}$/, "Invalid charger ID");
+
+// Validate the host-confirmed fixed charger location
+export const confirmChargerLocationSchema = z
+  .object({
+    longitude: z.number().finite().min(-180).max(180),
+
+    latitude: z.number().finite().min(-90).max(90),
+
+    expectedUpdatedAt: z.string().datetime(),
+  })
+  .strict();

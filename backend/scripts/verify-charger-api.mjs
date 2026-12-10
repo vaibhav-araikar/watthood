@@ -350,6 +350,109 @@ try {
     400,
   );
 
+  // Verify charger location confirmation
+  const locationPayload = {
+    longitude: 79.0882,
+    latitude: 21.1458,
+    expectedUpdatedAt: updated.data.charger.updatedAt,
+  };
+
+  // Prevent cross-account location confirmation
+  await request(
+    "POST",
+    `/chargers/${chargerId}/confirm-location`,
+    B.token,
+    locationPayload,
+    404,
+  );
+
+  // Prevent invalid coordinate confirmation
+  await request(
+    "POST",
+    `/chargers/${chargerId}/confirm-location`,
+    A.token,
+    {
+      ...locationPayload,
+      latitude: 100,
+    },
+    400,
+  );
+
+  // Prevent direct location verification
+  await request(
+    "POST",
+    `/chargers/${chargerId}/confirm-location`,
+    A.token,
+    {
+      ...locationPayload,
+      locationVerified: true,
+    },
+    400,
+  );
+
+  // Reject outdated charger information
+  await request(
+    "POST",
+    `/chargers/${chargerId}/confirm-location`,
+    A.token,
+    {
+      ...locationPayload,
+      expectedUpdatedAt: "2000-01-01T00:00:00.000Z",
+    },
+    409,
+  );
+
+  // Confirm fixed charger location
+  const confirmed = await request(
+    "POST",
+    `/chargers/${chargerId}/confirm-location`,
+    A.token,
+    locationPayload,
+  );
+
+  assert.deepEqual(
+    confirmed.data.charger.location.coordinates,
+    [79.0882, 21.1458],
+  );
+
+  assert.equal(
+    confirmed.data.charger.locationSource,
+    "host_pin",
+  );
+
+  assert.equal(
+    confirmed.data.charger.locationVerified,
+    false,
+  );
+
+  assert.ok(
+    confirmed.data.charger.locationConfirmedAt,
+  );
+
+  assert.equal(
+    confirmed.data.charger.availabilityStatus,
+    "offline",
+  );
+
+  pass("Fixed charger location confirmed without granting verification");
+
+  // Verify location confirmation persisted in MongoDB
+  const confirmedRecord = await Charger.findById(
+    chargerId,
+  ).lean();
+
+  assert.deepEqual(
+    confirmedRecord.location.coordinates,
+    [79.0882, 21.1458],
+  );
+
+  assert.equal(
+    confirmedRecord.locationVerified,
+    false,
+  );
+
+  pass("Fixed charger coordinates persisted correctly");
+
   // Seed location data exclusively for reset testing
   await Charger.updateOne(
     { _id: chargerId },
