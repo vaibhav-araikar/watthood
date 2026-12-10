@@ -1,5 +1,11 @@
 import mongoose from "mongoose";
 
+import chargerConfigurationModelSchema from "./chargerConfiguration.schema.js";
+
+import {
+  chargerConfigurationSchema,
+} from "../validators/chargerConfiguration.validator.js";
+
 import { CONNECTOR_TYPES } from "./vehicle.model.js";
 
 // Supported charger application statuses
@@ -213,6 +219,21 @@ const chargerSchema = new mongoose.Schema(
     locationVerifiedAt: {
       type: Date,
       default: null,
+    },
+
+    // Store equipment, metering, safety and operating hours
+    configuration: {
+      type: chargerConfigurationModelSchema,
+      default: undefined,
+
+      validate: {
+        validator: (value) =>
+          chargerConfigurationSchema.safeParse(
+            value?.toObject ? value.toObject() : value,
+          ).success,
+
+        message: "Invalid charger configuration",
+      },
     },
 
     landmark: {

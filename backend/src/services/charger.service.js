@@ -54,6 +54,8 @@ const formatCharger = (charger) => {
     locationConfirmedAt: charger.locationConfirmedAt,
     locationVerified: charger.locationVerified,
     locationVerifiedAt: charger.locationVerifiedAt,
+    configuration: charger.configuration ?? null,
+
     landmark: charger.landmark,
     accessInstructions: charger.accessInstructions,
     confirmsSafeAccess: charger.confirmsSafeAccess,
@@ -79,6 +81,7 @@ const getEditableFields = (data) => {
     "powerKW",
     "pricePerKWhPaise",
     "address",
+    "configuration",
     "landmark",
     "accessInstructions",
     "confirmsSafeAccess",

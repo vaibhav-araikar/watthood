@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import {
+  chargerConfigurationSchema,
+} from "./chargerConfiguration.validator.js";
+
 import { CHARGING_TYPES } from "../models/charger.model.js";
 
 import { CONNECTOR_TYPES } from "../models/vehicle.model.js";
@@ -48,6 +52,8 @@ export const createChargerSchema = z
     pricePerKWhPaise: z.number().int().min(1).max(10000),
 
     address: chargerAddressSchema,
+
+    configuration: chargerConfigurationSchema.optional(),
 
     landmark: z.string().trim().max(150).optional(),
 

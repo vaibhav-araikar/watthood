@@ -487,6 +487,135 @@ try {
 
   pass("Address update resets previous location verification");
 
+  // Verify charger operational configuration
+  const configurationPayload = {
+    equipment: {
+      manufacturer: "Test Manufacturer",
+      model: "Test AC Charger",
+    },
+
+    metering: {
+      type: "integrated",
+    },
+
+    safety: {
+      acceptsElectricalSafetyRequirements: true,
+      confirmsEquipmentCondition: true,
+      agreesToProvideEvidence: true,
+    },
+
+    timeZone: "Asia/Kolkata",
+
+    operatingHours: [
+      {
+        day: 1,
+        opensAt: "08:00",
+        closesAt: "20:00",
+      },
+    ],
+  };
+
+  // Prevent cross-account configuration changes
+  await request(
+    "PATCH",
+    `/chargers/${chargerId}`,
+    B.token,
+    { configuration: configurationPayload },
+    404,
+  );
+
+  // Reject overlapping operating schedules
+  await request(
+    "PATCH",
+    `/chargers/${chargerId}`,
+    A.token,
+    {
+      configuration: {
+        ...configurationPayload,
+
+        operatingHours: [
+          {
+            day: 1,
+            opensAt: "08:00",
+            closesAt: "16:00",
+          },
+          {
+            day: 1,
+            opensAt: "12:00",
+            closesAt: "20:00",
+          },
+        ],
+      },
+    },
+    400,
+  );
+
+  // Prevent unauthorized safety approval
+  await request(
+    "PATCH",
+    `/chargers/${chargerId}`,
+    A.token,
+    {
+      configuration: {
+        ...configurationPayload,
+
+        safety: {
+          ...configurationPayload.safety,
+          verified: true,
+        },
+      },
+    },
+    400,
+  );
+
+  // Save valid equipment and operating configuration
+  const configured = await request(
+    "PATCH",
+    `/chargers/${chargerId}`,
+    A.token,
+    { configuration: configurationPayload },
+  );
+
+  assert.deepEqual(
+    configured.data.charger.configuration,
+    configurationPayload,
+  );
+
+  assert.equal(
+    configured.data.charger.status,
+    "draft",
+  );
+
+  assert.equal(
+    configured.data.charger.availabilityStatus,
+    "offline",
+  );
+
+  pass("Configuration saved without activating charger");
+
+  // Verify saved configuration survives another API request
+  const configuredDetails = await request(
+    "GET",
+    `/chargers/${chargerId}`,
+    A.token,
+  );
+
+  const configuredRecord = await Charger.findById(
+    chargerId,
+  ).lean();
+
+  assert.deepEqual(
+    configuredDetails.data.charger.configuration,
+    configurationPayload,
+  );
+
+  assert.deepEqual(
+    configuredRecord.configuration,
+    configurationPayload,
+  );
+
+  pass("Equipment, metering and operating hours persisted");
+
   // Seed a submitted state for edit protection testing
   await Charger.updateOne(
     { _id: secondId },
