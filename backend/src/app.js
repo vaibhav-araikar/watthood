@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { HEALTH_ROUTE } from "@watthood/shared";
 import authRoutes from "./routes/auth.routes.js";
 import vehicleRoutes from "./routes/vehicle.routes.js";
+import hostRoutes from "./routes/host.routes.js";
 import cookieParser from "cookie-parser";
 
 import { notFound, errorHandler } from "./middleware/error.middleware.js";
@@ -63,6 +64,7 @@ app.get(HEALTH_ROUTE, (req, res) => {
 if (process.env.NODE_ENV === "development") {
   app.use("/api/v1/auth", authRoutes);
   app.use("/api/v1/vehicles", vehicleRoutes);
+  app.use("/api/v1/hosts", hostRoutes);
 }
 
 // Error handling middleware

@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import mongoose from "mongoose";
 import User from "./models/user.model.js";
 import { getAccessTokenSecret } from "./utils/jwt.js";
@@ -7,6 +7,7 @@ import PasswordReset from "./models/passwordReset.model.js";
 import NotificationPreference from "./models/notificationPreference.model.js";
 import AccountPreference from "./models/accountPreference.model.js";
 import Vehicle from "./models/vehicle.model.js";
+import Host from "./models/host.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -58,6 +59,11 @@ const startServer = async () => {
     await Vehicle.createIndexes();
 
     console.log("Vehicle indexes initialized successfully");
+
+    // Initialize host application indexes
+    await Host.createIndexes();
+
+    console.log("Host indexes initialized successfully");
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);
