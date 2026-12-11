@@ -51,6 +51,8 @@ import {
   submitHostApplication,
 } from "../services/host.service.js";
 
+import { chargerApi } from "../services/charger.service.js";
+
 // Store access token only in application memory
 let accessToken = null;
 
@@ -715,3 +717,16 @@ export const sendHostApplication = () =>
 
     return response.data;
   }, true);
+
+// Perform charger operations using the current authenticated session
+export const chargerRequest = async (operation, args = [], signal) => {
+  if (!Object.hasOwn(chargerApi, operation)) {
+    throw new Error("Unsupported charger operation.");
+  }
+
+  return runAuthenticatedRequest(
+    (token) => chargerApi[operation](token, args, signal),
+    true,
+    signal,
+  );
+};

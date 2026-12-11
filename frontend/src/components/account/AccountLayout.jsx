@@ -16,6 +16,7 @@ import {
   Settings,
   CarFront,
   House,
+  BatteryCharging,
   ChevronDown,
   ChevronUp,
   LogOut,
@@ -75,6 +76,12 @@ const navigationItems = [
     label: "Become a Host",
     path: "/account/host",
     icon: House,
+    available: true,
+  },
+  {
+    label: "My Chargers",
+    path: "/account/chargers",
+    icon: BatteryCharging,
     available: true,
   },
 ];

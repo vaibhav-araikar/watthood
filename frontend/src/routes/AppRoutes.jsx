@@ -59,6 +59,11 @@ const HostOnboardingPage = lazyRoute(
   () => import("../pages/hosts/HostOnboardingPage.jsx"),
 );
 
+// Lazy load charger management page
+const ChargersPage = lazyRoute(
+  () => import("../pages/chargers/ChargersPage.jsx"),
+);
+
 // Create the application data router once
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -112,6 +117,9 @@ const router = createBrowserRouter(
 
           {/* Host onboarding page */}
           <Route path="host" element={<HostOnboardingPage />} />
+
+          {/* Manage registered EV charging equipment */}
+          <Route path="chargers" element={<ChargersPage />} />
         </Route>
       </Route>
 

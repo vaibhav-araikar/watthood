@@ -28,7 +28,7 @@ const toGooglePosition = (coordinates) => ({
   lng: coordinates[0],
 });
 
-const ChargerLocationMap = ({ value = null }) => {
+const ChargerLocationMap = ({ value = null, onMapSelect }) => {
   const containerRef = useRef(null);
 
   const mapRef = useRef(null);
@@ -37,8 +37,20 @@ const ChargerLocationMap = ({ value = null }) => {
 
   const initialLocation = useRef(value);
 
+  const onMapSelectRef = useRef(onMapSelect);
+
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
+
+  const validLocation = isValidLocation(value);
+
+  const longitude = validLocation ? value[0] : null;
+  const latitude = validLocation ? value[1] : null;
+
+  // Keep the optional map selection handler up to date
+  useEffect(() => {
+    onMapSelectRef.current = onMapSelect;
+  }, [onMapSelect]);
 
   // Initialize Google Maps when the component mounts
   useEffect(() => {
@@ -90,6 +102,20 @@ const ChargerLocationMap = ({ value = null }) => {
 
         mapRef.current = map;
 
+        // Allow hosts to preview a candidate installation location
+        map.addListener("click", (event) => {
+          if (!event.latLng || typeof onMapSelectRef.current !== "function") {
+            return;
+          }
+
+          const coordinates = [event.latLng.lng(), event.latLng.lat()];
+
+          if (isValidLocation(coordinates)) {
+            onMapSelectRef.current(coordinates);
+          }
+        });
+
+        setMapError("");
         setMapReady(true);
       } catch {
         if (!cancelled) {
@@ -131,7 +157,7 @@ const ChargerLocationMap = ({ value = null }) => {
       return;
     }
 
-    if (!isValidLocation(value)) {
+    if (longitude === null || latitude === null) {
       if (markerRef.current) {
         markerRef.current.map = null;
         markerRef.current = null;
@@ -143,7 +169,10 @@ const ChargerLocationMap = ({ value = null }) => {
       return;
     }
 
-    const position = toGooglePosition(value);
+    const position = {
+      lat: latitude,
+      lng: longitude,
+    };
 
     if (!markerRef.current) {
       // Create WattHood's custom Electric Forest marker
@@ -171,7 +200,7 @@ const ChargerLocationMap = ({ value = null }) => {
     // Keep the registered charger visible on the map
     map.setCenter(position);
     map.setZoom(16);
-  }, [value, mapReady]);
+  }, [longitude, latitude, mapReady]);
 
   return (
     <section className="wh-charger-location-map">
@@ -183,7 +212,11 @@ const ChargerLocationMap = ({ value = null }) => {
         <div>
           <h3>Charger installation location</h3>
 
-          <p>View the registered location of your charging equipment.</p>
+          <p>
+            {onMapSelect
+              ? "Select a location on the map to preview your charger installation."
+              : "View the registered location of your charging equipment."}
+          </p>
         </div>
       </div>
 
@@ -211,25 +244,26 @@ const ChargerLocationMap = ({ value = null }) => {
         </div>
       )}
 
-      {isValidLocation(value) && (
+      {validLocation && (
         <div className="wh-charger-map-coordinates">
           <div>
             <span>Latitude</span>
 
-            <strong>{value[1].toFixed(6)}</strong>
+            <strong>{latitude.toFixed(6)}</strong>
           </div>
 
           <div>
             <span>Longitude</span>
 
-            <strong>{value[0].toFixed(6)}</strong>
+            <strong>{longitude.toFixed(6)}</strong>
           </div>
         </div>
       )}
 
       <p className="wh-charger-map-notice">
-        This map represents the fixed charger installation location, not the
-        host's live phone location.
+        {onMapSelect
+          ? "Map selections are for preview. Confirm the installation using independently obtained coordinates."
+          : "This map represents the fixed charger installation location, not the host's live phone location."}
       </p>
     </section>
   );
