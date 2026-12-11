@@ -39,6 +39,9 @@ import {
   hasAcceptedDeclarations,
 } from "../../utils/host.js";
 
+import { Link } from "react-router";
+import HostOtpVerification from "../../components/hosts/HostOtpVerification.jsx";
+
 import "./HostOnboardingPage.css";
 
 // Display host application and verification information
@@ -78,7 +81,11 @@ const HostOnboardingPage = () => {
     !busy &&
     !loadError;
 
-  const status = application ? HOST_STATUS[application.status] : null;
+  const status = application?.status === "pending_review"
+    ? { label: "Email verification required", description: "Verify your registered email to activate your host account." }
+    : application?.activationMethod === "email_otp" && application.status === "approved"
+      ? { label: "Host account activated", description: "You can register charging equipment. Independent charger verification is still required." }
+      : application ? HOST_STATUS[application.status] : null;
 
   // Retrieve saved host application
   useEffect(() => {
@@ -209,6 +216,7 @@ const HostOnboardingPage = () => {
   };
 
   // Submit saved application for admin verification
+  // Host activation now requires a separate email OTP before equipment review
   const handleSubmitApplication = async () => {
     if (!canSubmit || !confirmSubmit || actionLock.current) {
       return;
@@ -230,7 +238,7 @@ const HostOnboardingPage = () => {
       setSavedForm(updatedForm);
       setConfirmSubmit(false);
 
-      setSuccess("Your host application has been submitted.");
+      setSuccess("Application submitted. Verify your registered email to activate your host account.");
 
       // Synchronize updated account role after submission
       try {
@@ -245,6 +253,21 @@ const HostOnboardingPage = () => {
     } finally {
       actionLock.current = false;
       setSubmitting(false);
+    }
+  };
+
+  // Apply the activated application and synchronize the authenticated role
+  const handleHostActivated = async (result) => {
+    const updatedForm = createHostForm(result.application);
+    setApplication(result.application);
+    setForm(updatedForm);
+    setSavedForm(updatedForm);
+    setError("");
+    setSuccess("Host account activated successfully. You can now register charging equipment.");
+    try {
+      await loadProfile();
+    } catch {
+      setSuccess("Host account activated. Use Refresh profile before opening My Chargers.");
     }
   };
 
@@ -349,6 +372,21 @@ const HostOnboardingPage = () => {
             <div className="wh-host-message is-success" role="status">
               <CheckCircle2 size={18} />
               {success}
+            </div>
+          )}
+
+          {application?.status === "pending_review" && (
+            <HostOtpVerification
+              key={application.id}
+              onActivated={handleHostActivated}
+            />
+          )}
+
+          {application?.status === "approved" && (
+            <div className="wh-host-actions">
+              <Link to="/account/chargers" className="wh-host-primary">
+                Manage my chargers
+              </Link>
             </div>
           )}
 

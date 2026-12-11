@@ -16,6 +16,18 @@ import {
 import { requireTrustedOrigin } from "../middleware/csrf.middleware.js";
 
 import {
+  requestMyHostOtp,
+  verifyMyHostOtp,
+  requireLocalHostOtp,
+} from "../controllers/hostOtp.controller.js";
+
+import {
+  hostOtpIpLimiter,
+  hostOtpRequestLimiter,
+  hostOtpVerifyLimiter,
+} from "../middleware/hostOtpRateLimit.middleware.js";
+
+import {
   hostReadLimiter,
   hostWriteLimiter,
 } from "../middleware/hostRateLimit.middleware.js";
@@ -70,6 +82,32 @@ router.post(
   requireRoles("driver"),
   hostWriteLimiter,
   submitMyHost,
+);
+
+// Send host activation OTP to the registered email
+router.post(
+  "/me/otp/request",
+  requireTrustedOrigin,
+  hostOtpIpLimiter,
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("pending_host"),
+  requireLocalHostOtp,
+  hostOtpRequestLimiter,
+  requestMyHostOtp,
+);
+
+// Verify host OTP and activate the eligible account
+router.post(
+  "/me/otp/verify",
+  requireTrustedOrigin,
+  hostOtpIpLimiter,
+  authenticate,
+  requireVerifiedAccount,
+  requireRoles("pending_host"),
+  requireLocalHostOtp,
+  hostOtpVerifyLimiter,
+  verifyMyHostOtp,
 );
 
 export default router;

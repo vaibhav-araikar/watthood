@@ -5,6 +5,8 @@ import {
 
 import { requestOtp, verifyOtp } from "../services/otp.service.js";
 
+import { assertAllowedEmail } from "../utils/emailPolicy.js";
+
 import {
   getOtpDeliveryMode,
   deliverAccountOtp,
@@ -54,6 +56,40 @@ export const sendOtp = async (req, res, next) => {
     }
 
     const { channel } = result.data;
+
+    // Reject disposable or undeliverable addresses before creating real email OTPs
+    // Retain the existing restricted console-only test fixture (no email is sent)
+    const mode = getOtpDeliveryMode(req.user, channel);
+
+    if (!mode) {
+      return res.status(403).json({
+        success: false,
+        message: "Email OTP delivery is unavailable for this account",
+      });
+    }
+
+    if (mode !== "console") {
+      try {
+        await assertAllowedEmail(req.user.email);
+      } catch (error) {
+        const statuses = {
+          INVALID_EMAIL_DOMAIN: 400,
+          DISPOSABLE_EMAIL: 400,
+          EMAIL_DOMAIN_NOT_ACCEPTING_MAIL: 400,
+          EMAIL_DNS_UNAVAILABLE: 503,
+        };
+
+        if (!Object.hasOwn(statuses, error.code)) {
+          throw error;
+        }
+
+        return res.status(statuses[error.code]).json({
+          success: false,
+          code: error.code,
+          message: error.message,
+        });
+      }
+    }
 
     // Generate OTP challenge
     const challenge = await requestOtp(req.auth.userId, channel);

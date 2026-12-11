@@ -1,5 +1,7 @@
 import OtpChallenge from "../models/otpChallenge.model.js";
 
+import { isDisposableEmail } from "../utils/emailPolicy.js";
+
 import { sendEmail } from "./email.service.js";
 
 import { sendGmailEmail } from "./gmail.service.js";
@@ -66,6 +68,11 @@ export const deliverAccountOtp = async (user, challenge) => {
     // Prevent delivery to an unauthorized destination
     if (!deliveryMode || destination !== expectedDestination) {
       throw new Error("OTP delivery is unavailable");
+    }
+
+    // Reject blocked domains even if a caller bypasses controller validation
+    if (deliveryMode !== "console" && isDisposableEmail(destination)) {
+      throw new Error("Disposable email delivery is blocked");
     }
 
     // Send real email OTP using Gmail

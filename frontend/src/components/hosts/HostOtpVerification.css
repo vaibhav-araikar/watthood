@@ -1,0 +1,24 @@
+/* Host OTP verification follows the Electric Forest design */
+.wh-host-otp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #2b4034;
+  border-radius: 14px;
+  background: #14221b;
+}
+.wh-host-otp-heading { display: flex; align-items: flex-start; gap: 12px; }
+.wh-host-otp-heading > svg { color: #38e88a; flex-shrink: 0; }
+.wh-host-otp-heading h3 { margin: 0 0 6px; font-size: 17px; color: #fff; }
+.wh-host-otp-heading p { margin: 0; color: #a0b3a8; font-size: 13px; line-height: 1.65; }
+.wh-host-otp-form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 420px; }
+.wh-host-otp-form input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: .22em; }
+.wh-host-otp .wh-host-message { width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .wh-host-otp { padding: 14px; }
+  .wh-host-otp > button, .wh-host-otp-form button { width: 100%; }
+  .wh-host-otp-form input { font-size: 16px; }
+}

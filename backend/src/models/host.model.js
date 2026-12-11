@@ -145,6 +145,18 @@ const hostSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Record email-based host account activation separately from manual review
+    activationMethod: {
+      type: String,
+      enum: ["email_otp", "manual_review"],
+      default: null,
+    },
+
+    hostEmailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+
     reviewedAt: {
       type: Date,
       default: null,

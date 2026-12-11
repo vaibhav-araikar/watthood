@@ -49,6 +49,22 @@ export const submitHostApplication = async (token) => {
   return response.data;
 };
 
+// Request a new host activation code for the authenticated account
+export const requestHostOtp = async (token, signal) => {
+  const response = await api.post("/hosts/me/otp/request", {}, {
+    headers: { Authorization: `Bearer ${token}` }, signal,
+  });
+  return response.data;
+};
+
+// Verify host activation using the current authenticated account
+export const verifyHostOtp = async (token, data, signal) => {
+  const response = await api.post("/hosts/me/otp/verify", data, {
+    headers: { Authorization: `Bearer ${token}` }, signal,
+  });
+  return response.data;
+};
+
 // Return readable host application errors
 export const getHostError = (error) => {
   return (

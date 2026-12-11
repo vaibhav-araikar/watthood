@@ -13,7 +13,7 @@ const hostError = (code, message) => {
 };
 
 // Return host application information to its authenticated owner
-const formatHost = (host) => {
+export const formatHost = (host) => {
   if (!host) {
     return null;
   }
@@ -27,6 +27,8 @@ const formatHost = (host) => {
     declarations: host.declarations,
     status: host.status,
     submittedAt: host.submittedAt,
+    activationMethod: host.activationMethod ?? null,
+    hostEmailVerifiedAt: host.hostEmailVerifiedAt ?? null,
     reviewedAt: host.reviewedAt,
     reviewNotes: host.reviewNotes,
     createdAt: host.createdAt,

@@ -1,4 +1,4 @@
-﻿import {
+import {
   loginUser,
   refreshUser,
   logoutUser,
@@ -729,4 +729,32 @@ export const chargerRequest = async (operation, args = [], signal) => {
     true,
     signal,
   );
+};
+
+import {
+  requestHostOtp as requestHostOtpApi,
+  verifyHostOtp as verifyHostOtpApi,
+} from "../services/host.service.js";
+
+// Request a host activation OTP using the current authenticated session
+export const requestHostActivationOtp = async (signal) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await requestHostOtpApi(token, signal);
+    if (response?.success !== true || !response.data?.challengeId) {
+      throw new Error("Unexpected host OTP response");
+    }
+    return response.data;
+  }, true, signal);
+};
+
+// Verify a host activation OTP using the current authenticated session
+export const verifyHostActivationOtp = async (data, signal) => {
+  return runAuthenticatedRequest(async (token) => {
+    const response = await verifyHostOtpApi(token, data, signal);
+    if (response?.success !== true || response.data?.role !== "verified_host" ||
+        response.data?.application?.status !== "approved") {
+      throw new Error("Unexpected host activation response");
+    }
+    return response.data;
+  }, true, signal);
 };
