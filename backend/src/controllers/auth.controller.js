@@ -12,6 +12,8 @@ import {
 
 import { getSessionId } from "../utils/refreshToken.js";
 
+import { assertAllowedEmail } from "../utils/emailPolicy.js";
+
 // Handle user registration request
 export const register = async (req, res, next) => {
   try {
@@ -31,6 +33,9 @@ export const register = async (req, res, next) => {
       });
     }
 
+    // Validate email before creating a new account
+    await assertAllowedEmail(result.data.email);
+
     // Register user through authentication service
     const user = await registerUser(result.data);
 
@@ -42,6 +47,22 @@ export const register = async (req, res, next) => {
       },
     });
   } catch (error) {
+    // Handle email policy validation failures
+    const emailPolicyStatuses = {
+      INVALID_EMAIL_DOMAIN: 400,
+      DISPOSABLE_EMAIL: 400,
+      EMAIL_DOMAIN_NOT_ACCEPTING_MAIL: 400,
+      EMAIL_DNS_UNAVAILABLE: 503,
+    };
+
+    if (Object.hasOwn(emailPolicyStatuses, error.code)) {
+      return res.status(emailPolicyStatuses[error.code]).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+      });
+    }
+
     // Handle duplicate email or phone number
     if (error.code === 11000) {
       return res.status(409).json({
