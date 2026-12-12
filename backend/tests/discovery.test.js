@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseDiscoveryQuery, buildDiscoveryPipeline } from "../src/utils/discovery.js";
+import { parseDiscoveryQuery, buildDiscoveryPipeline, validateDiscoveryId, buildDiscoveryDetailsPipeline } from "../src/utils/discovery.js";
 const base = { lat: "21.14", lng: "79.08" };
 test("Discovery defaults and coordinate order", () => {
   const options = parseDiscoveryQuery(base);
   const geo = buildDiscoveryPipeline(options)[0].$geoNear;
   assert.deepEqual(geo.near.coordinates, [79.08, 21.14]);
-  assert.equal(geo.maxDistance, 10000);
+  assert.equal(geo.maxDistance, 12000);
   assert.equal(geo.key, "location");
 });
 for (const query of [{lat:"91"},{lng:"181"},{radiusKm:"51"},{limit:"0"},{limit:"2.5"},{lat:["1","2"]},{connector:"invalid"},{chargingType:"bad"},{maxPricePaise:"1.5"},{lat:"NaN"},{unknown:"1"},{lat:{$gt:0}},{lat:""}]) {
@@ -31,4 +31,26 @@ test("Discovery projects only explicitly public fields", () => {
   const fields = buildDiscoveryPipeline(parseDiscoveryQuery(base)).at(-1).$project;
   assert.deepEqual(Object.keys(fields).sort(), ["_id","chargingType","connectorTypes","powerKW","pricePerKWhPaise","currency","availabilityStatus","city","approximateLocation","distanceBandKm","bookingEnabled"].sort());
   assert.deepEqual(fields.bookingEnabled,{$literal:false});
+});
+
+test("Details validates IDs", () => {
+  assert.equal(validateDiscoveryId("a".repeat(24)), "a".repeat(24));
+  for (const id of ["bad", null, {}, "g".repeat(24)]) assert.throws(() => validateDiscoveryId(id), {status:400});
+});
+test("Details shares eligibility and public projection", () => {
+  const id = "a".repeat(24);
+  const p = buildDiscoveryDetailsPipeline(id);
+  const nearby = buildDiscoveryPipeline(parseDiscoveryQuery(base));
+  assert.equal(p[0].$match._id,id);
+  for (const key of ["status","archivedAt","availabilityStatus","locationVerified","confirmsSafeAccess"]) assert.deepEqual(p[0].$match[key],nearby[0].$geoNear.query[key]);
+  assert.ok(p.some(s=>s.$match?.["owner.accountStatus"]==="active"));
+  assert.ok(p.some(s=>s.$match?.["host.status"]==="approved"));
+  const fields = {...nearby.at(-1).$project}; delete fields.distanceBandKm;
+  assert.deepEqual(p.at(-1).$project,fields);
+});
+test("Nearby membership and ordering use public grid distance", () => {
+  const p=buildDiscoveryPipeline(parseDiscoveryQuery(base));
+  assert.ok(p.some(s=>s.$match?.publicDistanceKm?.$lte===10));
+  assert.deepEqual(p.find(s=>s.$sort).$sort,{publicDistanceKm:1,_id:1});
+  assert.deepEqual(p.at(-1).$project.distanceBandKm,{$ceil:"$publicDistanceKm"});
 });
