@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseUserStatusChange,canChangeUserStatus} from '../src/utils/adminUserStatus.js';
+const id='a'.repeat(24),valid={status:'suspended',reason:'Test account review',expectedUpdatedAt:'2026-12-12T10:00:00.000Z'};
+test('Accept bounded status change with revision',()=>assert.equal(parseUserStatusChange(id,valid).status,'suspended'));
+test('Accept reactivation',()=>assert.equal(parseUserStatusChange(id,{...valid,status:'active'}).status,'active'));
+test('Reject invalid id or additional fields',()=>{assert.equal(parseUserStatusChange('invalid',valid),null);assert.equal(parseUserStatusChange(id,{...valid,role:'verified_host'}),null)});
+test('Reject invalid reasons',()=>{for(const reason of ['short','x'.repeat(301),'long enough\ntext',{},null])assert.equal(parseUserStatusChange(id,{...valid,reason}),null)});
+test('Reject invalid or noncanonical revision',()=>{for(const expectedUpdatedAt of [null,'today','2026-02-30T10:00:00.000Z','2026-12-12'])assert.equal(parseUserStatusChange(id,{...valid,expectedUpdatedAt}),null)});
+test('Reject unsafe status',()=>assert.equal(parseUserStatusChange(id,{...valid,status:'deletion_pending'}),null));
+test('Driver transitions only',()=>{assert.ok(canChangeUserStatus({role:'driver',accountStatus:'active'},false,'suspended'));assert.ok(canChangeUserStatus({role:'driver',accountStatus:'suspended'},false,'active'));});
+test('Reject same state, host account or pending deletion',()=>{for(const [u,h] of [[{role:'driver',accountStatus:'suspended'},false],[{role:'driver',accountStatus:'active'},true],[{role:'verified_host',accountStatus:'active'},false],[{role:'driver',accountStatus:'deletion_pending'},false]])assert.equal(canChangeUserStatus(u,h,'suspended'),false)});

@@ -1,9 +1,9 @@
 // Bounded, literal search: never pass raw query objects or regex syntax to MongoDB.
 export const directories = Object.freeze({
-  users: { permission: 'users:read', statusField: 'accountStatus', statuses: ['active','suspended','deletion_pending'], searchFields: ['name','email','phone'], projection: '_id name email phone role accountStatus emailVerifiedAt createdAt lastLoginAt', roles: ['driver','pending_host','verified_host'] },
+  users: { permission: 'users:read', statusField: 'accountStatus', statuses: ['active','suspended','deletion_pending'], searchFields: ['name','email','phone'], projection: '_id name email phone role accountStatus emailVerifiedAt createdAt lastLoginAt updatedAt', roles: ['driver','pending_host','verified_host'] },
   hosts: { permission: 'hosts:read', statusField: 'status', statuses: ['draft','pending_review','approved','rejected'], searchFields: ['displayName','address.city','address.state'], projection: '_id userId displayName propertyType propertyAuthorization status address.city address.state submittedAt reviewedAt createdAt' },
   chargers: { permission: 'chargers:read', statusField: 'status', statuses: ['draft','pending_review','approved','rejected','suspended'], searchFields: ['name','address.city','address.state'], projection: '_id hostId name chargingType powerKW pricePerKWhPaise status availabilityStatus locationVerified locationVerifiedAt address.city address.state createdAt' },
-  audit: { permission: 'audit:read', statusField: 'action', statuses: ['admin.login','admin.logout'], searchFields: [], projection: '_id adminId action sessionId createdAt' },
+  audit: { permission: 'audit:read', statusField: 'action', statuses: ['admin.login','admin.logout','user.suspend','user.reactivate'], searchFields: [], projection: '_id adminId action sessionId createdAt targetId reason previousStatus newStatus' },
 });
 export function parseDirectoryQuery(kind, query = {}) {
   if (!Object.hasOwn(directories,kind)) return null;

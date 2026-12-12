@@ -1,8 +1,11 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { adminEnabled, authenticateAdmin, requireAdminPermission } from '../middleware/adminAuth.middleware.js';
+import { adminEnabled, authenticateAdmin, requireAdminPermission, requireAdminOrigin } from '../middleware/adminAuth.middleware.js';
 import { directories, parseDirectoryQuery } from '../utils/adminDirectory.js';
 import { getAdminOverview, listAdminDirectory } from '../services/adminOperations.service.js';
+
+import { parseUserStatusChange } from '../utils/adminUserStatus.js';
+import { changeUserStatus, AdminStatusError } from '../services/adminUserStatus.service.js';
 
 const router = express.Router();
 const ipLimiter = rateLimit({ windowMs: 60000, limit: 240, standardHeaders: true, legacyHeaders: false });
@@ -24,4 +27,15 @@ for (const [kind,config] of Object.entries(directories)) {
     } catch (error) { next(error); }
   });
 }
+const statusLimiter=rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>req.adminAuth.admin.id});
+router.patch('/users/:id/status',requireAdminOrigin,requireAdminPermission('users:manage'),statusLimiter,async(req,res,next)=>{
+  try {
+    const change=parseUserStatusChange(req.params.id,req.body);
+    if (!change) return res.status(400).json({success:false,message:'Valid status, revision and audit reason required'});
+    res.json({success:true,data:await changeUserStatus(req.adminAuth,change)});
+  } catch(error) {
+    if(error instanceof AdminStatusError) return res.status(error.status).json({success:false,message:error.message});
+    next(error);
+  }
+});
 export default router;
