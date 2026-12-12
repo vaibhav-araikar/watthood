@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseChargerReview,parseReviewRevision,nextReviewStatus,reviewChecks} from '../src/utils/adminChargerReview.js';
+const id='1234567890abcdef12345678',revision='2026-12-12T00:00:00.000Z';
+const approve={action:'approve',reason:'Independent safety review completed',expectedUpdatedAt:revision,verification:{method:'site_inspection',reference:'Inspection reference 001',checks:Object.fromEntries(reviewChecks.map(k=>[k,true]))}};
+test('Valid complete approval',()=>assert.equal(parseChargerReview(id,approve).verification.method,'site_inspection'));
+test('No location approval from host pin alone',()=>assert.equal(parseChargerReview(id,{...approve,verification:{...approve.verification,method:'host_pin'}}),null));
+test('Require all independent checks',()=>{for(const key of reviewChecks)assert.equal(parseChargerReview(id,{...approve,verification:{...approve.verification,checks:{...approve.verification.checks,[key]:false}}}),null);});
+test('Require independent documentation',()=>assert.equal(parseChargerReview(id,{...approve,verification:{...approve.verification,reference:'short'}}),null));
+test('Reject unknown fields',()=>{assert.equal(parseChargerReview(id,{...approve,status:'approved'}),null);assert.equal(parseChargerReview(id,{...approve,verification:{...approve.verification,coordinates:[1,2]}}),null);});
+test('Reject invalid identifiers or revisions',()=>{assert.equal(parseChargerReview('bad',approve),null);assert.equal(parseReviewRevision('2026-02-30T00:00:00.000Z'),null);});
+test('Reject control characters and unbounded reasons',()=>{for(const reason of ['short','a'.repeat(301),'reason with\nnewline'])assert.equal(parseChargerReview(id,{...approve,reason}),null);});
+test('Rejection and correction require no false attestations',()=>{for(const action of ['reject','return_to_draft'])assert.ok(parseChargerReview(id,{action,reason:approve.reason,expectedUpdatedAt:revision}));});
+test('Limit legal offline transitions',()=>{assert.equal(nextReviewStatus('pending_review','offline','approve'),'approved');assert.equal(nextReviewStatus('pending_review','offline','reject'),'rejected');assert.equal(nextReviewStatus('rejected','offline','return_to_draft'),'draft');for(const status of ['draft','approved','suspended','rejected'])assert.equal(nextReviewStatus(status,'offline','approve'),null);assert.equal(nextReviewStatus('pending_review','occupied','approve'),null);});
