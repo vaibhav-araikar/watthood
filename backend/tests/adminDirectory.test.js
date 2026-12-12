@@ -1,0 +1,13 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseDirectoryQuery, directories } from '../src/utils/adminDirectory.js';
+import { hasAdminPermission } from '../src/utils/adminSecurity.js';
+test('Defaults are bounded',()=>assert.deepEqual(parseDirectoryQuery('users'),{filter:{},page:1,limit:20}));
+test('Search is literal, not regex',()=>assert.equal(parseDirectoryQuery('users',{q:'a.*[b]'}).filter.$or[0].name.$regex,'a\\.\\*\\[b\\]'));
+test('Reject object and array injection',()=>{assert.equal(parseDirectoryQuery('users',{q:{$ne:''}}),null);assert.equal(parseDirectoryQuery('users',{status:['active']}),null);});
+test('Reject unknown filters and invalid pagination',()=>{for(const q of [{x:'1'},{page:'0'},{page:'501'},{limit:'51'},{limit:'-1'},{page:'1.1'},{q:'x'.repeat(101)}])assert.equal(parseDirectoryQuery('users',q),null);});
+test('Validate status and role per module',()=>{assert.equal(parseDirectoryQuery('hosts',{role:'driver'}),null);assert.equal(parseDirectoryQuery('users',{status:'approved'}),null);assert.equal(parseDirectoryQuery('users',{status:'active',role:'driver'}).filter.role,'driver');});
+test('Exclude archived chargers',()=>assert.deepEqual(parseDirectoryQuery('chargers',{status:'draft'}).filter,{archivedAt:null,status:'draft'}));
+test('Audit only permits action filter',()=>{assert.equal(parseDirectoryQuery('audit',{q:'anything'}),null);assert.equal(parseDirectoryQuery('audit',{status:'admin.logout'}).filter.action,'admin.logout');});
+test('No sensitive field in allowlists',()=>{for(const d of Object.values(directories))assert.doesNotMatch(d.projection,/password|secret|hash|otp|coordinates|evidence/i);});
+test('Existing permissions isolate admin modules',()=>{assert.ok(hasAdminPermission('super_admin','users:read'));assert.ok(!hasAdminPermission('analyst','users:read'));assert.ok(!hasAdminPermission('support_admin','chargers:read'));assert.ok(!hasAdminPermission('driver','admin:access'));});
