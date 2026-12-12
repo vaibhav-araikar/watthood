@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 // Append-only through the application; no public update or delete routes
 const schema = new mongoose.Schema({
   adminId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', required: true },
-  action: { type: String, enum: ['admin.login', 'admin.logout', 'user.suspend', 'user.reactivate', 'charger.approve', 'charger.reject', 'charger.return_to_draft', 'charger.evidence_view'], required: true },
+  action: { type: String, enum: ['admin.login', 'admin.logout', 'user.suspend', 'user.reactivate', 'charger.approve', 'charger.reject', 'charger.return_to_draft', 'charger.evidence_view','host.suspend','host.reactivate','charger.suspend','charger.reopen'], required: true },
   sessionId: { type: mongoose.Schema.Types.ObjectId, required: true },
   targetId: { type: mongoose.Schema.Types.ObjectId, },
   targetType: { type: String, enum: ['user','charger'] },

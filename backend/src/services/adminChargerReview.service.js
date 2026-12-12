@@ -66,6 +66,8 @@ export async function reviewCharger(auth,change) {
       if(!getChargerReadiness(charger).ready||!(charger.submittedAt instanceof Date))throw new ChargerReviewError(409,'Charger is missing required configuration, location or evidence');
       const retrieved=await AdminAuditLog.distinct('evidenceType',{adminId:admin._id,sessionId:auth.sessionId,action:'charger.evidence_view',targetId:doc._id,chargerRevision:change.expectedUpdatedAt}).session(session);
       if(!EVIDENCE_TYPES.every(type=>retrieved.includes(type)))throw new ChargerReviewError(409,'Retrieve all five evidence photographs for this revision before approving');
+    }
+    if(['approve','reopen'].includes(change.action)) {
       const host=await Host.findOne({_id:charger.hostId,status:'approved'}).session(session).lean();
       if(!host||!Object.values(host.declarations??{}).length||!host.declarations?.hasPropertyPermission||!host.declarations?.acceptsSafetyRequirements||!host.declarations?.confirmsInformationAccuracy)throw new ChargerReviewError(409,'Host authorization or declarations are incomplete');
       // Serialize against owner suspension and host lifecycle updates.
@@ -77,7 +79,7 @@ export async function reviewCharger(auth,change) {
     const approved=nextStatus==='approved';
     const set={status:nextStatus,availabilityStatus:'offline',acceptInstantBookings:false,acceptScheduledBookings:false,locationVerified:approved,locationVerifiedAt:approved?now:null,reviewedAt:now,reviewedBy:admin._id,reviewNotes:change.reason};
     if(nextStatus==='draft')set.submittedAt=null;
-    const updated=await Charger.findOneAndUpdate({...filterFor(change.id),status:charger.status,availabilityStatus:'offline',updatedAt:change.expectedUpdatedAt},{$set:set,$inc:{__v:1}},{session,returnDocument:'after',runValidators:true}).select('_id status availabilityStatus locationVerified updatedAt').lean();
+    const updated=await Charger.findOneAndUpdate({...filterFor(change.id),status:charger.status,availabilityStatus:charger.availabilityStatus,updatedAt:change.expectedUpdatedAt},{$set:set,$inc:{__v:1}},{session,returnDocument:'after',runValidators:true}).select('_id status availabilityStatus locationVerified updatedAt').lean();
     if(!updated)throw new ChargerReviewError(409,'Charger changed. Reload review before continuing.');
     await AdminAuditLog.create([{adminId:admin._id,sessionId:auth.sessionId,action:`charger.${change.action}`,targetId:updated._id,targetType:'charger',reason:change.reason,previousStatus:charger.status,newStatus:nextStatus,...(approved?{verificationMethod:change.verification.method,verificationReference:change.verification.reference,verificationChecks:change.verification.checks}:{})}],{session});
     return updated;

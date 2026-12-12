@@ -41,6 +41,17 @@ router.patch('/users/:id/status',requireAdminOrigin,requireAdminPermission('user
     next(error);
   }
 });
+// Host account status changes share the existing account mutation limiter.
+router.patch('/users/:id/host-status',requireAdminOrigin,requireAdminPermission('users:manage'),statusLimiter,async(req,res,next)=>{
+  try {
+    const change=parseUserStatusChange(req.params.id,req.body);
+    if(!change)return res.status(400).json({success:false,message:'Valid status, revision and audit reason required'});
+    res.json({success:true,data:await changeUserStatus(req.adminAuth,change,{hostMode:true})});
+  }catch(error){
+    if(error instanceof AdminStatusError)return res.status(error.status).json({success:false,message:error.message});
+    next(error);
+  }
+});
 // Private review routes require the stronger charger-review permission.
 const reviewLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>req.adminAuth.admin.id});
 function reviewError(error,res,next) {

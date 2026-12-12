@@ -1,5 +1,5 @@
 // Accept only explicit review actions and bounded, printable documentation.
-export const reviewActions = ['approve', 'reject', 'return_to_draft'];
+export const reviewActions = ['approve', 'reject', 'return_to_draft', 'suspend', 'reopen'];
 export const verificationMethods = ['site_inspection', 'independent_survey'];
 export const reviewChecks = ['location', 'equipment', 'metering', 'electricalSafety', 'propertyAuthorization', 'safeAccess'];
 export const validReviewId = id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id);
@@ -25,7 +25,9 @@ export function parseChargerReview(id, body) {
   return result;
 }
 export function nextReviewStatus(status, availability, action) {
+  if (action === 'suspend') return status === 'approved' && ['offline','available','maintenance'].includes(availability) ? 'suspended' : null;
   if (availability !== 'offline') return null;
+  if (status === 'suspended' && action === 'reopen') return 'draft';
   if (status === 'pending_review' && action === 'approve') return 'approved';
   if (status === 'pending_review' && action === 'reject') return 'rejected';
   if (status === 'rejected' && action === 'return_to_draft') return 'draft';
