@@ -9,6 +9,7 @@ import AccountPreference from "./models/accountPreference.model.js";
 import Vehicle from "./models/vehicle.model.js";
 import Host from "./models/host.model.js";
 import Charger from "./models/charger.model.js";
+import EmailChangeChallenge from "./models/emailChangeChallenge.model.js";
 
 import app from "./app.js";
 import connectDB from "./config/db.js";
@@ -70,6 +71,10 @@ const startServer = async () => {
     await Charger.createIndexes();
 
     console.log("Charger indexes initialized successfully");
+
+    // Initialize email-change indexes before accepting requests
+    await EmailChangeChallenge.createIndexes();
+    console.log("Email change indexes initialized successfully");
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);

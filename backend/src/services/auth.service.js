@@ -60,6 +60,8 @@ export const loginUser = async (loginData, userAgent) => {
       {
         _id: user._id,
         passwordHash: user.passwordHash,
+        // Prevent a login started with an old email from creating a new session
+        email: user.email,
         accountStatus: "active",
       },
       {

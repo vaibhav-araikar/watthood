@@ -1,0 +1,11 @@
+.wh-email-change { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.wh-email-change .wh-security-section-heading { margin-bottom: 0; }
+.wh-email-current, .wh-email-change p { overflow-wrap: anywhere; }
+.wh-email-current strong { color: #fff; }
+.wh-email-field { display: flex; flex-direction: column; gap: 9px; min-width: 0; font-size: 13px; font-weight: 600; }
+.wh-email-field input { box-sizing: border-box; width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid #2b4034; border-radius: 10px; background: #19271f; color: #fff; font: inherit; font-size: 16px; }
+.wh-email-field input:focus { outline: 2px solid #38e88a; outline-offset: 2px; }
+.wh-email-change .wh-security-actions { flex-wrap: wrap; }
+.wh-email-change button:disabled { cursor: not-allowed; opacity: .55; }
+.wh-email-recovery { max-width: 600px; }
+@media (max-width: 600px) { .wh-email-change .wh-security-actions > button { flex: 1 1 130px; } }

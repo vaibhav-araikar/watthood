@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 
 import { register, login, refresh } from "../controllers/auth.controller.js";
 
@@ -77,7 +77,12 @@ import {
   resetPreferences as resetAccountPreferences,
 } from "../controllers/accountPreference.controller.js";
 
+import emailChangeRoutes from "./emailChange.routes.js";
+
 const router = express.Router();
+
+// Change registered email through password and two mailbox codes
+router.use("/email-change", emailChangeRoutes);
 
 // User registration route
 router.post("/register", registerLimiter, register);

@@ -52,6 +52,7 @@ import {
 } from "../services/host.service.js";
 
 import { chargerApi } from "../services/charger.service.js";
+import { requestEmailChangeApi, verifyEmailChangeApi } from "../services/emailChange.service.js";
 
 // Store access token only in application memory
 let accessToken = null;
@@ -758,3 +759,18 @@ export const verifyHostActivationOtp = async (data, signal) => {
     return response.data;
   }, true, signal);
 };
+
+// Request email change codes using the current authenticated session
+export const requestAccountEmailChange = (data, signal) =>
+  runAuthenticatedRequest((token) => requestEmailChangeApi(token, data, signal), true, signal);
+
+// Clear revoked local authentication state while holding the auth lock
+export const verifyAccountEmailChange = (data) =>
+  runAuthenticatedRequest(async (token) => {
+    const response = await verifyEmailChangeApi(token, data);
+    if (response?.success !== true || response?.data?.requiresLogin !== true) {
+      throw new Error("Unexpected email change response");
+    }
+    clearSession("unauthenticated", null, "Email changed successfully. Sign in with your new email address.");
+    return response.data;
+  });

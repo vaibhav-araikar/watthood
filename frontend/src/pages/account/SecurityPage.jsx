@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   ShieldCheck,
@@ -24,6 +24,8 @@ import {
 
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 
+import EmailChangePanel from "../../components/account/EmailChangePanel.jsx";
+
 import "./SecurityPage.css";
 
 const initialValues = {
@@ -45,6 +47,7 @@ const SecurityPage = () => {
   const [error, setError] = useState("");
 
   const errors = validatePasswordChange(values);
+  const isValid = Object.keys(errors).length === 0;
 
   const strength = getPasswordStrength(values.newPassword);
   const hasChanges = Object.values(values).some((value) => value.length > 0);
@@ -283,6 +286,9 @@ const SecurityPage = () => {
           </button>
         </div>
       </form>
+
+      <div className="wh-security-divider" />
+      <EmailChangePanel />
     </div>
   );
 };
