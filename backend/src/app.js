@@ -1,4 +1,5 @@
 import express from "express";
+import adminAuthRoutes from "./routes/adminAuth.routes.js";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -70,6 +71,9 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // Error handling middleware
+// Dedicated administrator authentication routes (disabled unless explicitly enabled)
+app.use("/api/v1/admin/auth", adminAuthRoutes);
+
 app.use(notFound);
 app.use(errorHandler);
 

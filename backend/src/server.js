@@ -12,6 +12,8 @@ import Charger from "./models/charger.model.js";
 import EmailChangeChallenge from "./models/emailChangeChallenge.model.js";
 
 import app from "./app.js";
+import { initializeAdminIndexes } from "./services/adminAuth.service.js";
+import { validateAdminConfig } from "./utils/adminSecurity.js";
 import connectDB from "./config/db.js";
 import OtpChallenge from "./models/otpChallenge.model.js";
 
@@ -75,6 +77,13 @@ const startServer = async () => {
     // Initialize email-change indexes before accepting requests
     await EmailChangeChallenge.createIndexes();
     console.log("Email change indexes initialized successfully");
+
+    if (process.env.NODE_ENV === "development" && process.env.ADMIN_AUTH_ENABLED === "true") {
+      validateAdminConfig();
+      if (!process.env.ADMIN_ORIGIN) throw new Error("ADMIN_ORIGIN is required");
+      await initializeAdminIndexes();
+      console.log("Admin authentication indexes initialized successfully");
+    }
 
     const server = app.listen(PORT, () => {
       console.log(`WattHood server running on port ${PORT}`);

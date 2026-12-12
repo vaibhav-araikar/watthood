@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeBase32, decodeBase32, newTotpSecret, totpAtStep, matchTotpStep, encryptTotpSecret, decryptTotpSecret, newAdminToken, isAdminToken, hashAdminToken, hasAdminPermission, getAdminPermissions } from '../src/utils/adminSecurity.js';
+const secret = encodeBase32(Buffer.from('12345678901234567890'));
+const key = 'ab'.repeat(32);
+test('Base32 round trip', () => assert.deepEqual(decodeBase32(secret), Buffer.from('12345678901234567890')));
+test('Generate valid random authenticator secrets', () => { const a = newTotpSecret(); assert.equal(decodeBase32(a).length,20); assert.notEqual(a,newTotpSecret()); });
+test('RFC 6238 SHA-1 reference vector truncated to six digits', () => assert.equal(totpAtStep(secret,1),'287082'));
+test('Reject replay and malformed TOTP', () => { assert.equal(matchTotpStep(secret,'287082',-1,59000),1); assert.equal(matchTotpStep(secret,'287082',1,59000),null); assert.equal(matchTotpStep(secret,'123',-1,59000),null); });
+test('Reject codes outside permitted time window', () => assert.equal(matchTotpStep(secret,'287082',-1,300000),null));
+test('Encrypt secret with randomized nonce', () => { const a = encryptTotpSecret(secret,'admin-a',key); assert.notEqual(a,encryptTotpSecret(secret,'admin-a',key)); assert.equal(decryptTotpSecret(a,'admin-a',key),secret); });
+test('Reject wrong encryption key and swapped administrator secret', () => { const a = encryptTotpSecret(secret,'admin-a',key); assert.throws(()=>decryptTotpSecret(a,'admin-b',key)); assert.throws(()=>decryptTotpSecret(a,'admin-a','cd'.repeat(32))); });
+test('Reject modified encrypted secret', () => { const a = encryptTotpSecret(secret,'admin-a',key); const b = a.slice(0,-1)+(a.endsWith('0')?'1':'0'); assert.throws(()=>decryptTotpSecret(b,'admin-a',key)); });
+test('Admin tokens are distinct and stored by hash', () => { const token=newAdminToken(); assert.ok(isAdminToken(token)); assert.notEqual(token,newAdminToken()); assert.match(hashAdminToken(token),/^[a-f0-9]{64}$/); assert.ok(!isAdminToken('ordinary.user.jwt')); });
+test('Deny unknown roles and ungranted permissions', () => { assert.equal(hasAdminPermission('driver','admin:access'),false); assert.equal(hasAdminPermission('analyst','chargers:review'),false); assert.equal(hasAdminPermission('operations_admin','chargers:review'),true); assert.equal(hasAdminPermission('super_admin','unimplemented:permission'),false); assert.deepEqual(getAdminPermissions('__proto__'),[]); });
