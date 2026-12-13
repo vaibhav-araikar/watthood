@@ -1,3 +1,4 @@
+import { discoveryApi } from "../services/discovery.service.js";
 import {
   loginUser,
   refreshUser,
@@ -718,6 +719,16 @@ export const sendHostApplication = () =>
 
     return response.data;
   }, true);
+
+// Perform discovery reads using the same session identity and refresh guard
+export const discoveryRequest = (operation, args, signal) => {
+  if (!Object.hasOwn(discoveryApi, operation)) {
+    throw new Error("Unsupported discovery operation.");
+  }
+  return runAuthenticatedRequest(
+    (token) => discoveryApi[operation](token, args, signal), true, signal,
+  );
+};
 
 // Perform charger operations using the current authenticated session
 export const chargerRequest = async (operation, args = [], signal) => {

@@ -64,6 +64,8 @@ const ChargersPage = lazyRoute(
   () => import("../pages/chargers/ChargersPage.jsx"),
 );
 
+const DiscoveryPage = lazyRoute(() => import("../pages/discovery/DiscoveryPage.jsx"));
+
 // Create the application data router once
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -94,6 +96,7 @@ const router = createBrowserRouter(
 
       {/* Protected account settings routes */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/discover" element={<DiscoveryPage />} />
         <Route path="/account" element={<AccountLayout />}>
           <Route index element={<Navigate to="profile" replace />} />
 

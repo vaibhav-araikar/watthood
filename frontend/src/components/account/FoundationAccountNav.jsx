@@ -100,6 +100,12 @@ const FoundationAccountNav = () => {
         />
       </div>
 
+      {isVerified && (
+        <Link to="/discover" className="wh-foundation-account-link">
+          Find chargers <ArrowRight size={17} />
+        </Link>
+      )}
+
       <Link
         to={isVerified ? "/account/profile" : "/verify"}
         className="wh-foundation-account-link"

@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { defaultFilters, position, searchParams, publicPosition, priceLabel } from "../src/utils/discovery.js";
+test("Valid zero coordinates",()=>assert.deepEqual(position(0,0),{lat:0,lng:0}));
+test("Reject empty coordinates",()=>assert.equal(position("", ""),null));
+test("Reject invalid coordinate bounds",()=>assert.equal(position(91,0),null));
+test("Reject missing coordinate",()=>assert.equal(position(null,0),null));
+test("Search defaults and decimal formatting",()=>assert.deepEqual(searchParams({lat:21.1,lng:79.1},defaultFilters),{lat:"21.100000",lng:"79.100000",radiusKm:10,limit:50}));
+test("Convert rupees into paise",()=>assert.equal(searchParams({lat:0,lng:0},{...defaultFilters,maxPrice:"12.35"}).maxPricePaise,1235));
+test("Reject excessive radius",()=>assert.throws(()=>searchParams({lat:0,lng:0},{...defaultFilters,radiusKm:51})));
+test("Reject invalid power",()=>assert.throws(()=>searchParams({lat:0,lng:0},{...defaultFilters,minPowerKW:"0"})));
+test("Reject invalid price",()=>assert.throws(()=>searchParams({lat:0,lng:0},{...defaultFilters,maxPrice:"101"})));
+test("Only use public coordinates",()=>assert.equal(publicPosition({location:{coordinates:[79,21]}}),null));
+test("Use approximate coordinates",()=>assert.deepEqual(publicPosition({approximateLocation:{latitude:21,longitude:79}}),{lat:21,lng:79}));
+test("Format paise price",()=>assert.equal(priceLabel(1235),"₹12.35/kWh"));
