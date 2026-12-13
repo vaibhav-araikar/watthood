@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseAvailabilityQuery,availableSlots,estimateElectricity} from '../src/utils/bookingAvailability.js';
+const now=new Date('2027-01-04T03:00:00.000Z');
+const q={vehicleId:'123456789012345678901234',connector:'type2',startsAt:'2027-01-04T04:30:00.000Z',endsAt:'2027-01-04T06:00:00.000Z'};
+const config={timeZone:'Asia/Kolkata',operatingHours:[{day:1,opensAt:'10:00',closesAt:'11:00'}]};
+test('Availability parses strict UTC window',()=>assert.equal(+parseAvailabilityQuery(q,now).startsAt,+new Date(q.startsAt)));
+for(const [label,change] of Object.entries({injected:{vehicleId:{$gt:0}},unknown:{extra:'1'},connector:{connector:'other'},badDate:{startsAt:'2027-02-30T04:30:00.000Z'},unaligned:{startsAt:'2027-01-04T04:31:00.000Z'},past:{startsAt:'2027-01-04T02:00:00.000Z'},oversized:{endsAt:'2027-01-06T06:00:00.000Z'}})) test('Availability rejects '+label,()=>assert.throws(()=>parseAvailabilityQuery({...q,...change},now)));
+test('Availability excludes closed hours and held slots',()=>assert.deepEqual(availableSlots({...parseAvailabilityQuery(q,now),configuration:config,heldSlots:[{startsAt:new Date(q.startsAt)}],now}),['2027-01-04T05:00:00.000Z']));
+test('Availability fails closed without operating hours',()=>assert.deepEqual(availableSlots({...parseAvailabilityQuery(q,now),heldSlots:[],now}),[]));
+test('Electricity estimate uses integer paise and no invented fee',()=>assert.deepEqual(estimateElectricity(7.4,1000,120),{energyKWh:14.8,electricityPaise:14800,currency:'INR',platformFeePaise:null,totalPaise:null}));
+test('Estimate rejects invalid price, power or duration',()=>{for(const args of [[7.4,1.5,30],[NaN,1000,30],[7.4,1000,31]]) assert.throws(()=>estimateElectricity(...args));});
