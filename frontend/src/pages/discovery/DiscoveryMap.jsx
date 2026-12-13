@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps } from "../../utils/googleMaps.js";
 import { publicPosition } from "../../utils/discovery.js";
 const INDIA = { lat: 22.5937, lng: 78.9629 };
-export default function DiscoveryMap({ center, chargers, selectedId, onSelect, onLocation }) {
+export default function DiscoveryMap({ center, chargers, selectedId, onSelect, onLocation, onSearchArea, busy }) {
   const container = useRef(null), map = useRef(null), libs = useRef(null);
-  const actions = useRef({ onSelect, onLocation });
+  const actions = useRef({ onSelect, onLocation, onSearchArea, busy });
   const [ready, setReady] = useState(false), [error, setError] = useState("");
   useEffect(() => { actions.current = { onSelect, onLocation }; }, [onSelect, onLocation]);
   useEffect(() => {
@@ -19,6 +19,13 @@ export default function DiscoveryMap({ center, chargers, selectedId, onSelect, o
     return () => { cancelled = true; click?.remove(); if (map.current) window.google?.maps?.event.clearInstanceListeners(map.current); map.current = null; libs.current = null; element?.replaceChildren(); };
   }, []);
   useEffect(() => { if (ready && center && map.current) { map.current.setCenter(center); map.current.setZoom(12); } }, [center, ready]);
+  useEffect(() => {
+    if (!ready || !center || !map.current || !libs.current) return;
+    const pin = new libs.current.PinElement({background:"#FFFFFF", borderColor:"#38E88A", glyphColor:"#080D0B", glyphText:"•"});
+    const marker = new libs.current.AdvancedMarkerElement({map:map.current, position:center, title:"Selected search location", zIndex:200});
+    marker.append(pin);
+    return () => { marker.map = null; };
+  }, [ready, center]);
   useEffect(() => {
     if (!ready || !map.current || !libs.current) return;
     const markers = [], listeners = [];
@@ -35,5 +42,5 @@ export default function DiscoveryMap({ center, chargers, selectedId, onSelect, o
     return () => { listeners.forEach(l => l.remove()); markers.forEach(m => { m.map = null; }); };
   }, [chargers, selectedId, ready]);
   useEffect(() => { if (ready && selectedId && map.current) { const p = publicPosition(chargers.find(c => c._id === selectedId)); if (p) map.current.panTo(p); } }, [selectedId, chargers, ready]);
-  return <section className="wh-discovery-map"><div ref={container} className="wh-discovery-canvas" aria-label="Approximate charger map" />{!ready && <p role={error ? "alert" : "status"}>{error || "Loading Google Maps…"}</p>}<p>Click the map to choose a search area. Charger pins show approximate locations only.</p></section>;
+  return <section className="wh-discovery-map"><button type="button" className="wh-discovery-area" disabled={!ready || busy} onClick={() => { const p = map.current?.getCenter(); if (p) onSearchArea({lat:p.lat(), lng:p.lng()}); }}>Search this area</button><div ref={container} className="wh-discovery-canvas" aria-label="Approximate charger map" />{!ready && <p role={error ? "alert" : "status"}>{error || "Loading Google Maps…"}</p>}<p>Click the map to choose a search area. Charger pins show approximate locations only.</p></section>;
 }
