@@ -114,6 +114,8 @@ const ChargerLocationPicker = ({
 
             // Google search coordinates are preview-only
             setPreview([place.location.lng(), place.location.lat()]);
+            setManual(true);
+            setAccuracy(null);
 
             setConfirmedOnSite(false);
             setError("");
@@ -174,12 +176,16 @@ const ChargerLocationPicker = ({
 
         setAccuracy(locationAccuracy);
 
+        // Show the detected position even when it cannot be registered.
+
         if (
           !Number.isFinite(locationAccuracy) ||
           locationAccuracy > MAX_ACCURACY_METRES
         ) {
+          setPreview([coords.longitude, coords.latitude]);
+          setManual(true);
           setError(
-            "Location accuracy is too low. Move near your charger, enable precise location and try again.",
+            "GPS uncertainty exceeds 100 metres. Retry GPS or enter independently measured coordinates below.",
           );
 
           return;
@@ -228,7 +234,11 @@ const ChargerLocationPicker = ({
       return;
     }
 
+    setSearchOpen(false);
     setPreview(location);
+    setManual(true);
+    setAccuracy(null);
+    setError("");
     setConfirmedOnSite(false);
   };
 
@@ -292,25 +302,30 @@ const ChargerLocationPicker = ({
           <strong>Map location preview</strong>
 
           <p>
-            Visit this installation location and use your current location to
-            register it.
+            This pin is a preview, not a saved installation location. Use GPS
+            at the charger or enter independently measured coordinates below.
+            Editing the coordinates replaces the preview.
           </p>
 
           <button
             type="button"
             className="wh-ch-button"
-            disabled={disabled}
-            onClick={() => setPreview(null)}
+            disabled={disabled || !selectedLocation}
+            onClick={() => {
+              setPreview(null);
+              setError("");
+              setConfirmedOnSite(false);
+            }}
           >
-            Return to captured location
+            Use previously entered coordinates
           </button>
         </div>
       )}
 
-      {accuracy !== null && !preview && (
+      {accuracy !== null && (
         <p className="wh-ch-hint">
           Reported location accuracy: approximately {Math.round(accuracy)}{" "}
-          metres.
+          metres (GPS limit: 100 metres).
         </p>
       )}
 
@@ -340,8 +355,10 @@ const ChargerLocationPicker = ({
                 disabled={disabled}
                 value={coordinates[name]}
                 onChange={(event) => {
+                  setSearchOpen(false);
                   setPreview(null);
                   setAccuracy(null);
+                  setError("");
                   setConfirmedOnSite(false);
 
                   onChange({
@@ -360,6 +377,14 @@ const ChargerLocationPicker = ({
           {error}
         </p>
       )}
+
+      <p className="wh-ch-hint" role="status">
+        {locating ? "Waiting for GPS..." : preview
+          ? "Preview only: enter independently measured coordinates or retry GPS to enable confirmation."
+          : !selectedLocation ? "Enter valid installation coordinates to enable the checkbox."
+          : !confirmedOnSite ? "Tick the checkbox to enable Confirm location."
+          : "Ready to submit for independent admin verification."}
+      </p>
 
       <label className="wh-ch-check">
         <input
