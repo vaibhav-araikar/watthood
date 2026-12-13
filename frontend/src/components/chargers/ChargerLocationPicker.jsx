@@ -5,13 +5,14 @@ import { LocateFixed, MapPin, Search, LoaderCircle } from "lucide-react";
 import { importLibrary } from "@googlemaps/js-api-loader";
 
 import { loadGoogleMaps } from "../../utils/googleMaps.js";
+import { assessDeviceLocation } from "../../utils/chargerDeviceLocation.js";
 
 import ChargerLocationMap from "./ChargerLocationMap.jsx";
 
 import "./ChargerLocationPicker.css";
 
-// Maximum acceptable reported location uncertainty
-const MAX_ACCURACY_METRES = 100;
+// Reported location uncertainty is advisory for host confirmation.
+// Independent admin verification is still required.
 
 // Validate geographic coordinates
 const getCoordinates = (coordinates) => {
@@ -51,6 +52,8 @@ const ChargerLocationPicker = ({
   const [locating, setLocating] = useState(false);
   const [preview, setPreview] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
+  const [deviceCandidate, setDeviceCandidate] = useState(null);
+  const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
   const [manual, setManual] = useState(false);
   const [confirmedOnSite, setConfirmedOnSite] = useState(false);
@@ -116,6 +119,7 @@ const ChargerLocationPicker = ({
             setPreview([place.location.lng(), place.location.lat()]);
             setManual(true);
             setAccuracy(null);
+            setWarning("");
 
             setConfirmedOnSite(false);
             setError("");
@@ -160,6 +164,8 @@ const ChargerLocationPicker = ({
     const requestId = ++gpsRequestRef.current;
 
     setLocating(true);
+    setDeviceCandidate(null);
+    setWarning("");
     setSearchOpen(false);
     setConfirmedOnSite(false);
     setError("");
@@ -172,31 +178,19 @@ const ChargerLocationPicker = ({
 
         setLocating(false);
 
-        const locationAccuracy = coords.accuracy;
-
-        setAccuracy(locationAccuracy);
-
-        // Show the detected position even when it cannot be registered.
-
-        if (
-          !Number.isFinite(locationAccuracy) ||
-          locationAccuracy > MAX_ACCURACY_METRES
-        ) {
-          setPreview([coords.longitude, coords.latitude]);
-          setManual(true);
-          setError(
-            "GPS uncertainty exceeds 100 metres. Retry GPS or enter independently measured coordinates below.",
-          );
-
+        const candidate = assessDeviceLocation(coords);
+        if (!candidate) {
+          setError("Device returned invalid coordinates. Retry GPS or enter independently measured coordinates.");
           return;
         }
 
-        // Save only independently captured device coordinates
-        onChange({
-          longitude: coords.longitude.toFixed(6),
-          latitude: coords.latitude.toFixed(6),
-        });
+        setDeviceCandidate(candidate);
+        setAccuracy(candidate.accuracy);
+        setWarning(candidate.warning);
 
+        // Independently captured device coordinates may be confirmed by the host.
+        // Accuracy is advisory; this does not certify the installation location.
+        onChange(candidate.coordinates);
         setPreview(null);
         setManual(false);
       },
@@ -238,6 +232,7 @@ const ChargerLocationPicker = ({
     setPreview(location);
     setManual(true);
     setAccuracy(null);
+    setWarning("");
     setError("");
     setConfirmedOnSite(false);
   };
@@ -319,13 +314,30 @@ const ChargerLocationPicker = ({
           >
             Use previously entered coordinates
           </button>
+          {deviceCandidate && (
+            <button
+              type="button"
+              className="wh-ch-button"
+              disabled={disabled}
+              onClick={() => {
+                onChange(deviceCandidate.coordinates);
+                setAccuracy(deviceCandidate.accuracy);
+                setWarning(deviceCandidate.warning);
+                setPreview(null);
+                setError("");
+                setConfirmedOnSite(false);
+              }}
+            >
+              Use last detected GPS coordinates
+            </button>
+          )}
         </div>
       )}
 
       {accuracy !== null && (
         <p className="wh-ch-hint">
           Reported location accuracy: approximately {Math.round(accuracy)}{" "}
-          metres (GPS limit: 100 metres).
+          metres (100 metres recommended).
         </p>
       )}
 
@@ -358,6 +370,7 @@ const ChargerLocationPicker = ({
                   setSearchOpen(false);
                   setPreview(null);
                   setAccuracy(null);
+                  setWarning("");
                   setError("");
                   setConfirmedOnSite(false);
 
@@ -372,6 +385,10 @@ const ChargerLocationPicker = ({
         </div>
       )}
 
+      {warning && (
+        <div className="wh-location-notice" role="status">{warning}</div>
+      )}
+
       {error && (
         <p className="wh-ch-error" role="alert">
           {error}
@@ -380,7 +397,7 @@ const ChargerLocationPicker = ({
 
       <p className="wh-ch-hint" role="status">
         {locating ? "Waiting for GPS..." : preview
-          ? "Preview only: enter independently measured coordinates or retry GPS to enable confirmation."
+          ? "Map preview only: use detected GPS coordinates or enter independently measured coordinates to enable confirmation."
           : !selectedLocation ? "Enter valid installation coordinates to enable the checkbox."
           : !confirmedOnSite ? "Tick the checkbox to enable Confirm location."
           : "Ready to submit for independent admin verification."}
