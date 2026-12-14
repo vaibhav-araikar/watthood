@@ -111,6 +111,22 @@ try {
   const rejectedApi=await call('POST','',d.auth,body(d,'api_rejection_key_01',8),201);
   await call('PATCH','/'+rejectedApi.id+'/reject',hostAuth,{revision:0},200);
   assert.equal(await BookingSlot.countDocuments({bookingId:rejectedApi.id}),0);
+  const firstPage=await call('GET','?limit=1',d.auth,null,200);
+  assert.equal(firstPage.bookings.length,1);assert.ok(firstPage.nextCursor);
+  const secondPage=await call('GET','?limit=1&cursor='+firstPage.nextCursor,d.auth,null,200);
+  assert.equal(secondPage.bookings.length,1);assert.notEqual(secondPage.bookings[0].id,firstPage.bookings[0].id);
+  const ownHistory=await call('GET','?status=rejected&limit=50',d.auth,null,200);
+  assert.ok(ownHistory.bookings.some(x=>x.id===rejectedApi.id));
+  assert.ok(ownHistory.bookings.every(x=>x.status==='rejected'));
+  const otherHistory=await call('GET','?limit=50',contenders[1-win].auth,null,200);
+  assert.ok(!otherHistory.bookings.some(x=>x.id===rejectedApi.id));
+  const hostHistory=await call('GET','?as=host&limit=50',hostAuth,null,200);
+  assert.ok(hostHistory.bookings.some(x=>x.id===rejectedApi.id));
+  for(const row of hostHistory.bookings) for(const field of ['address','location','idempotencyKey','driverId','hostId']) assert.equal(Object.hasOwn(row,field),false);
+  await call('GET','?as=host',d.auth,null,403);
+  await call('GET','?driverId=other',d.auth,null,400);
+  await call('GET','',null,null,401);
+  console.log('PASS: Booking history ownership, filters, pagination and privacy');
   console.log('ALL CONTROLLED BOOKING API AND DATABASE CHECKS PASSED');
 } finally {
   if(server)await new Promise(resolve=>server.close(resolve));

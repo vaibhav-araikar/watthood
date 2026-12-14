@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { discloseBookingLocation } from '../services/bookingLocation.service.js';
 import { reserveBooking } from '../services/bookingReservation.service.js';
 import { changeBookingLifecycle } from '../services/bookingLifecycle.service.js';
+import { parseHistoryQuery, historyCursor, historyFilter } from '../utils/bookingHistory.js';
 import { bookingApiEnabled, actionBody, publicBooking } from '../utils/bookingApi.js';
 import Charger from '../models/charger.model.js';
 import Host from '../models/host.model.js';
@@ -39,6 +40,22 @@ router.get('/chargers/:id/availability', authenticate, requireVerifiedAccount, r
 const gate=(req,res,next)=>bookingApiEnabled(process.env,mongoose.connection.name)?next():res.status(404).json({success:false,message:'Route not found'});
 const account=[authenticate,requireVerifiedAccount,requireRoles('driver','pending_host','verified_host')];
 const writeLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>String(req.auth.userId)});
+// History is scoped to the authenticated participant, never a caller-supplied owner.
+router.get('/',gate,...account,chargerReadLimiter,async(req,res,next)=>{
+  try {
+    const query=parseHistoryQuery(req.query);
+    let ownerId=req.user._id;
+    if(query.as==='host') {
+      const host=req.user.role==='verified_host' && await Host.findOne({userId:req.user._id,status:'approved'}).select('_id').lean();
+      if(!host) return res.status(403).json({success:false,message:'Host access required'});
+      ownerId=host._id;
+    }
+    const rows=await Booking.find(historyFilter(query,ownerId)).sort({createdAt:-1,_id:-1}).limit(query.limit+1).select('chargerId vehicleId status connector startsAt endsAt responseDeadline revision powerKW pricePerKWhPaise currency createdAt').lean();
+    const more=rows.length>query.limit;
+    const page=rows.slice(0,query.limit);
+    res.json({success:true,data:{bookings:page.map(row=>({...publicBooking(row),createdAt:row.createdAt})),nextCursor:more?historyCursor(page.at(-1)):null}});
+  }catch(error){next(error);}
+});
 router.post('/',gate,...account,writeLimiter,async(req,res,next)=>{
   try {const data=await reserveBooking(req.auth,req.body);res.status(data.replayed?200:201).json({success:true,data});}catch(error){next(error);}
 });
