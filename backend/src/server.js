@@ -15,6 +15,9 @@ import { verifyReservationIndexes } from "./services/bookingReservation.service.
 import EmailChangeChallenge from "./models/emailChangeChallenge.model.js";
 
 import app from "./app.js";
+import { bookingApiEnabled } from "./utils/bookingApi.js";
+import { expireRequestedBookings } from "./services/bookingLifecycle.service.js";
+import { startBookingScheduler } from "./utils/bookingScheduler.js";
 import { initializeAdminIndexes } from "./services/adminAuth.service.js";
 import { validateAdminConfig } from "./utils/adminSecurity.js";
 import connectDB from "./config/db.js";
@@ -98,17 +101,27 @@ const startServer = async () => {
       console.log(`API: http://localhost:${PORT}/api/v1`);
     });
 
+    // Controlled test activation only; normal development and production remain disabled.
+    const scheduler = bookingApiEnabled(process.env, mongoose.connection.name)
+      ? startBookingScheduler({expire: expireRequestedBookings}) : null;
+
     // Handle server startup errors
     server.on("error", async (error) => {
       console.error("Server error:", error.code || error.name);
 
+      await scheduler?.stop();
       await mongoose.disconnect();
       process.exit(1);
     });
 
     // Gracefully shut down the server
+    let shuttingDown = false;
     const shutdown = () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      const stopped = scheduler?.stop();
       server.close(async () => {
+        await stopped;
         await mongoose.disconnect();
         process.exit(0);
       });

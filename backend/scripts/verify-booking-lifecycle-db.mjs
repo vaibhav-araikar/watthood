@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {startBookingScheduler} from '../src/utils/bookingScheduler.js';
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
 import Booking from '../src/models/booking.model.js';
@@ -58,6 +59,18 @@ try {
   const outcomes=await Promise.allSettled([changeBookingLifecycle(hostAuth,race.id,{action:'accept',revision:0}),changeBookingLifecycle(d.auth,race.id,{action:'cancel',revision:0})]);
   assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
   const final=await Booking.findById(race.id).lean();assert.equal(final.revision,1);assert.equal(await BookingSlot.countDocuments(),final.status==='confirmed'?2:0);
+  // Two independent scheduler instances must not release the same reservation twice.
+  const scheduled=await reserveBooking(d.auth,body(d,'scheduler_expire_key',6));
+  await Booking.collection.updateOne({_id:new mongoose.Types.ObjectId(scheduled.id)},{$set:{responseDeadline:new Date(Date.now()-1000)}});
+  const runs=[];
+  const workers=Array.from({length:2},()=>startBookingScheduler({expire:async limit=>{const result=await expireRequestedBookings(limit);runs.push(result);return result;}}));
+  try {await Promise.all(workers.map(worker=>worker.stop()));} finally {await Promise.all(workers.map(worker=>worker.stop()));}
+  assert.equal(runs.length,2);
+  assert.equal(runs.reduce((sum,r)=>sum+r.expired,0),1);
+  assert.equal((await Booking.findById(scheduled.id).lean()).status,'expired');
+  assert.equal(await BookingSlot.countDocuments({bookingId:scheduled.id}),0);
+  assert.equal((await Booking.findById(scheduled.id).lean()).revision,1);
+  console.log('PASS: Scheduler startup, concurrent workers and atomic expiration');
   console.log('ALL BOOKING LIFECYCLE DATABASE CHECKS PASSED');
 } finally {
   try {if(mongoose.connection.readyState===1 && mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary booking database removed');}} finally {await mongoose.disconnect();}
