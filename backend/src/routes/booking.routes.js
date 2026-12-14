@@ -1,4 +1,10 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import Booking from '../models/booking.model.js';
+import rateLimit from 'express-rate-limit';
+import { reserveBooking } from '../services/bookingReservation.service.js';
+import { changeBookingLifecycle } from '../services/bookingLifecycle.service.js';
+import { bookingApiEnabled, actionBody, publicBooking } from '../utils/bookingApi.js';
 import Charger from '../models/charger.model.js';
 import Host from '../models/host.model.js';
 import User from '../models/user.model.js';
@@ -25,7 +31,29 @@ router.get('/chargers/:id/availability', authenticate, requireVerifiedAccount, r
     if(!compatibleVehicle(vehicle,req.user._id,charger,query.connector)) return res.status(400).json({success:false,message:'Vehicle or connector not eligible'});
     const heldSlots=await BookingSlot.find({chargerId:charger._id,startsAt:{$gte:query.startsAt,$lt:query.endsAt}}).select('startsAt -_id').lean();
     const slots=availableSlots({...query,configuration:charger.configuration,heldSlots,now});
-    res.json({success:true,data:{slots,slotMinutes:30,estimatePerSlot:estimateElectricity(charger.powerKW,charger.pricePerKWhPaise,30),bookingEnabled:false,availabilityIsAdvisory:true}});
+    res.json({success:true,data:{slots,slotMinutes:30,estimatePerSlot:estimateElectricity(charger.powerKW,charger.pricePerKWhPaise,30),bookingEnabled:bookingApiEnabled(process.env,mongoose.connection.name),availabilityIsAdvisory:true}});
   }catch(error){next(error);}
 });
+// Write and detail routes remain restricted to dedicated integration databases.
+const gate=(req,res,next)=>bookingApiEnabled(process.env,mongoose.connection.name)?next():res.status(404).json({success:false,message:'Route not found'});
+const account=[authenticate,requireVerifiedAccount,requireRoles('driver','pending_host','verified_host')];
+const writeLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>String(req.auth.userId)});
+router.post('/',gate,...account,writeLimiter,async(req,res,next)=>{
+  try {const data=await reserveBooking(req.auth,req.body);res.status(data.replayed?200:201).json({success:true,data});}catch(error){next(error);}
+});
+router.get('/:id',gate,...account,chargerReadLimiter,async(req,res,next)=>{
+  try {
+    if(!/^[a-f0-9]{24}$/i.test(req.params.id))return res.status(400).json({success:false,message:'Invalid booking ID'});
+    const host=req.user.role==='verified_host'?await Host.findOne({userId:req.user._id,status:'approved'}).select('_id').lean():null;
+    const access=[{driverId:req.user._id}];if(host)access.push({hostId:host._id});
+    const booking=await Booking.findOne({_id:req.params.id,$or:access}).select('chargerId vehicleId status connector startsAt endsAt responseDeadline revision powerKW pricePerKWhPaise currency').lean();
+    if(!booking)return res.status(404).json({success:false,message:'Booking not found'});
+    res.json({success:true,data:publicBooking(booking)});
+  }catch(error){next(error);}
+});
+for(const action of ['accept','reject','cancel']){
+  router.patch('/:id/'+action,gate,...account,writeLimiter,async(req,res,next)=>{
+    try {const data=await changeBookingLifecycle(req.auth,req.params.id,actionBody(action,req.body));res.json({success:true,data});}catch(error){next(error);}
+  });
+}
 export default router;

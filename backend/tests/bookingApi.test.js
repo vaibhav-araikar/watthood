@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bookingApiEnabled,actionBody,publicBooking} from '../src/utils/bookingApi.js';
+const env={NODE_ENV:'development',BOOKING_API_TEST_ENABLED:'true'};
+test('Booking API requires explicit test flag',()=>assert.equal(bookingApiEnabled({NODE_ENV:'development'},'wh_test_api_123'),false));
+test('Booking API never activates in production',()=>assert.equal(bookingApiEnabled({...env,NODE_ENV:'production'},'wh_test_api_123'),false));
+test('Booking API excludes ordinary databases',()=>assert.equal(bookingApiEnabled(env,'watthood_dev'),false));
+test('Booking API permits isolated test database',()=>assert.equal(bookingApiEnabled(env,'wh_test_api_123'),true));
+test('Booking API rejects missing database name',()=>assert.equal(bookingApiEnabled(env,undefined),false));
+test('Booking API validates action revision',()=>assert.deepEqual(actionBody('accept',{revision:0}),{action:'accept',revision:0}));
+test('Booking API rejects injected action fields',()=>assert.throws(()=>actionBody('accept',{revision:0,action:'cancel'}),{status:400}));
+test('Booking API rejects malformed revision',()=>assert.throws(()=>actionBody('cancel',{revision:'0'}),{status:400}));
+test('Booking API rejects internal expiration action',()=>assert.throws(()=>actionBody('expire',{revision:0}),{status:400}));
+test('Booking projection excludes private location and credentials',()=>{const data=publicBooking({_id:'id',chargerId:'charger',vehicleId:'vehicle',status:'confirmed',address:'private',location:{coordinates:[1,2]},idempotencyKey:'secret',driverId:'driver',hostId:'host'});for(const key of ['address','location','idempotencyKey','driverId','hostId'])assert.equal(Object.hasOwn(data,key),false);assert.equal(data.id,'id');});
