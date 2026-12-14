@@ -9,6 +9,9 @@ import AccountPreference from "./models/accountPreference.model.js";
 import Vehicle from "./models/vehicle.model.js";
 import Host from "./models/host.model.js";
 import Charger from "./models/charger.model.js";
+import Booking from "./models/booking.model.js";
+import BookingSlot from "./models/bookingSlot.model.js";
+import { verifyReservationIndexes } from "./services/bookingReservation.service.js";
 import EmailChangeChallenge from "./models/emailChangeChallenge.model.js";
 
 import app from "./app.js";
@@ -73,6 +76,10 @@ const startServer = async () => {
     await Charger.createIndexes();
 
     console.log("Charger indexes initialized successfully");
+
+    await Booking.createIndexes();
+    await BookingSlot.createIndexes();
+    await verifyReservationIndexes();
 
     // Initialize email-change indexes before accepting requests
     await EmailChangeChallenge.createIndexes();

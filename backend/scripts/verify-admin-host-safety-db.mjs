@@ -14,6 +14,8 @@ import PasswordReset from '../src/models/passwordReset.model.js';
 import EmailChangeChallenge from '../src/models/emailChangeChallenge.model.js';
 import Host from '../src/models/host.model.js';
 import Charger from '../src/models/charger.model.js';
+import Booking from '../src/models/booking.model.js';
+import BookingSlot from '../src/models/bookingSlot.model.js';
 import {EVIDENCE_TYPES} from '../src/models/chargerEvidence.schema.js';
 import {newAdminToken,hashAdminToken} from '../src/utils/adminSecurity.js';
 import {reviewChecks} from '../src/utils/adminChargerReview.js';
@@ -27,7 +29,7 @@ try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);connected=true;
   process.env.ADMIN_AUTH_ENABLED='true';process.env.ADMIN_ORIGIN='http://localhost:5174';
-  for(const model of [Admin,AdminSession,AdminAuditLog,User,Host,Charger,AuthSession,OtpChallenge,HostOtpChallenge,PasswordReset,EmailChangeChallenge])await model.createIndexes();
+  for(const model of [Admin,AdminSession,AdminAuditLog,User,Host,Charger,AuthSession,OtpChallenge,HostOtpChallenge,PasswordReset,EmailChangeChallenge,Booking,BookingSlot])await model.createIndexes();
   const now=new Date(),expiresAt=new Date(Date.now()+600000),userId=oid();
   const address={addressLine1:'Synthetic test address',city:'Nagpur',state:'Maharashtra',postalCode:'440001',country:'India'};
   await User.collection.insertOne({_id:userId,name:'Synthetic reviewer fixture',email:'charger-owner@example.test',phone:'9000000001',passwordHash:'synthetic',role:'verified_host',accountStatus:'active',emailVerifiedAt:now,createdAt:now,updatedAt:now});
@@ -96,10 +98,26 @@ try {
   const activeSession=oid();
   await AuthSession.collection.insertOne({_id:activeSession,userId,refreshTokenHash:'synthetic-host-session',revokedAt:null,expiresAt});
   for(const model of [OtpChallenge,HostOtpChallenge,PasswordReset,EmailChangeChallenge])await model.collection.insertOne({_id:oid(),userId,consumedAt:null,expiresAt});
+  // Seed synthetic reservations without enabling public booking routes.
+  async function seedBooking(chargerId,status='requested') {
+    const startsAt=new Date(Math.ceil((Date.now()+3600000)/1800000)*1800000);
+    const booking=await Booking.create({driverId:oid(),hostId:host._id,chargerId,vehicleId:oid(),idempotencyKey:randomUUID(),connector:'type2',startsAt,endsAt:new Date(+startsAt+1800000),responseDeadline:new Date(Date.now()+600000),status,powerKW:7.4,pricePerKWhPaise:850});
+    await BookingSlot.create({bookingId:booking._id,chargerId,startsAt});
+    return booking;
+  }
+  const pendingBooking=await seedBooking(good._id);
+  const confirmedBooking=await seedBooking(extraCharger._id,'confirmed');
+  // A corrupt reservation must roll back the whole suspension, not just the slot release.
+  await BookingSlot.deleteMany({bookingId:pendingBooking._id});
+  await hostPatch(owner,'suspended',409);
+  assert.equal((await getUser()).accountStatus,'active');
+  assert.equal((await Booking.findById(confirmedBooking._id)).status,'confirmed');
+  await BookingSlot.create({bookingId:pendingBooking._id,chargerId:good._id,startsAt:pendingBooking.startsAt});
   // Exactly one concurrent suspension can succeed.
   const sendHost=()=>fetch(base+hostPath,{method:'PATCH',headers:{Authorization:`Bearer ${tokens.super_admin}`,Origin:process.env.ADMIN_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(hostBody(owner)),signal:AbortSignal.timeout(20000)});
   const hostResults=await Promise.all([sendHost(),sendHost()]);assert.deepEqual(hostResults.map(r=>r.status).sort(),[200,409]);
   assert.equal((await getUser()).accountStatus,'suspended');
+  for(const booking of [pendingBooking,confirmedBooking]){const saved=await Booking.findById(booking._id);assert.equal(saved.status,'cancelled');assert.equal(saved.revision,1);assert.ok(saved.safetyCancelledBy);assert.equal(await BookingSlot.countDocuments({bookingId:booking._id}),0);}
   for(const id of [good._id,extraCharger._id]){const c=await Charger.findById(id).lean();assert.equal(c.status,'suspended');assert.equal(c.availabilityStatus,'offline');assert.equal(c.locationVerified,false);assert.equal(c.acceptInstantBookings,false);assert.equal(c.acceptScheduledBookings,false);}
   assert.equal((await Charger.findById(draft._id).lean()).status,'draft');
   assert.equal((await Charger.findById(archived._id).lean()).status,'pending_review');
@@ -115,7 +133,11 @@ try {
   const reopened=await Charger.findById(good._id).lean();assert.equal(reopened.status,'draft');assert.equal(reopened.submittedAt,null);assert.equal(reopened.locationVerified,false);
   // Independently suspend another approved, unoccupied charger.
   const independent=await Charger.create({...complete,status:'approved',locationVerified:true,locationVerifiedAt:new Date(),availabilityStatus:'available'});
+  const independentBooking=await seedBooking(independent._id,'confirmed');
   await patch(independent,'suspend',200,{token:tokens.operations_admin});
+  assert.equal((await Booking.findById(independentBooking._id)).status,'cancelled');
+  assert.equal(await BookingSlot.countDocuments({bookingId:independentBooking._id}),0);
+  console.log('PASS: Booking cancellation, rollback and atomic slot release during host and charger suspension');
   const blocked=await Charger.findById(independent._id).lean();assert.equal(blocked.status,'suspended');assert.equal(blocked.availabilityStatus,'offline');
   assert.equal(await AdminAuditLog.countDocuments({action:'charger.reopen',targetId:good._id}),1);
   assert.equal(await AdminAuditLog.countDocuments({action:'host.reactivate',targetId:userId}),1);

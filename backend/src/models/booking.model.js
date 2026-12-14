@@ -14,6 +14,7 @@ const schema = new mongoose.Schema({
   pricePerKWhPaise:{type:Number,min:1,max:10000,validate:Number.isSafeInteger,required:true,immutable:true},
   powerKW:{type:Number,min:0.1,max:500,required:true,immutable:true},
   currency:{type:String,enum:['INR'],default:'INR',immutable:true},
+  safetyCancelledBy:{type:mongoose.Schema.Types.ObjectId,ref:'Admin',default:undefined},
   revision:{type:Number,min:0,default:0,validate:Number.isSafeInteger},
 },{timestamps:true,collection:'bookings',strict:'throw'});
 schema.pre('validate', function(){
@@ -24,4 +25,7 @@ schema.index({driverId:1,idempotencyKey:1},{unique:true,partialFilterExpression:
 schema.index({driverId:1,createdAt:-1});
 schema.index({hostId:1,createdAt:-1});
 schema.index({status:1,responseDeadline:1});
+schema.index({driverId:1,status:1});
+schema.index({hostId:1,status:1});
+schema.index({chargerId:1,status:1});
 export default mongoose.model('Booking',schema);

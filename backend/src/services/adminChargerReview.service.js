@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { cancelBookingsForSuspension } from './bookingSafety.service.js';
+import { BookingSafetyConflict } from '../utils/bookingSafety.js';
 import Admin from '../models/admin.model.js';
 import AdminSession from '../models/adminSession.model.js';
 import AdminAuditLog from '../models/adminAuditLog.model.js';
@@ -81,6 +83,14 @@ export async function reviewCharger(auth,change) {
     if(nextStatus==='draft')set.submittedAt=null;
     const updated=await Charger.findOneAndUpdate({...filterFor(change.id),status:charger.status,availabilityStatus:charger.availabilityStatus,updatedAt:change.expectedUpdatedAt},{$set:set,$inc:{__v:1}},{session,returnDocument:'after',runValidators:true}).select('_id status availabilityStatus locationVerified updatedAt').lean();
     if(!updated)throw new ChargerReviewError(409,'Charger changed. Reload review before continuing.');
+    if (change.action==='suspend') {
+      try {
+        await cancelBookingsForSuspension({chargerId:charger._id,adminId:admin._id,session});
+      } catch (error) {
+        if (error instanceof BookingSafetyConflict) throw new ChargerReviewError(409, error.message);
+        throw error;
+      }
+    }
     await AdminAuditLog.create([{adminId:admin._id,sessionId:auth.sessionId,action:`charger.${change.action}`,targetId:updated._id,targetType:'charger',reason:change.reason,previousStatus:charger.status,newStatus:nextStatus,...(approved?{verificationMethod:change.verification.method,verificationReference:change.verification.reference,verificationChecks:change.verification.checks}:{})}],{session});
     return updated;
   });

@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { cancelBookingsForSuspension } from './bookingSafety.service.js';
+import { BookingSafetyConflict } from '../utils/bookingSafety.js';
 import Admin from '../models/admin.model.js';
 import AdminSession from '../models/adminSession.model.js';
 import AdminAuditLog from '../models/adminAuditLog.model.js';
@@ -51,6 +53,14 @@ export async function changeUserStatus(auth, change, {hostMode=false} = {}) {
         if(result.modifiedCount!==1) throw new AdminStatusError(409,'Charger changed. Refresh and review again.');
         await AdminAuditLog.create([{adminId:admin._id,sessionId:auth.sessionId,action:'charger.suspend',targetId:charger._id,targetType:'charger',reason,previousStatus:'approved',newStatus:'suspended'}],{session});
         affectedChargers++;
+      }
+    }
+    if (change.status==='suspended') {
+      try {
+        await cancelBookingsForSuspension({driverId:user._id,hostId:hostMode?host._id:undefined,adminId:admin._id,session});
+      } catch (error) {
+        if (error instanceof BookingSafetyConflict) throw new AdminStatusError(409, error.message);
+        throw error;
       }
     }
     // Revoke all existing user sessions and pending security challenges on both transitions.
