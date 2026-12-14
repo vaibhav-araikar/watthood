@@ -9,6 +9,8 @@ import {
 
 import useAuth from "../../hooks/useAuth.js";
 
+import NotificationBell from "../notifications/NotificationBell.jsx";
+
 import ProfileAvatar from "./ProfileAvatar.jsx";
 
 import "./FoundationAccountNav.css";
@@ -99,6 +101,8 @@ const FoundationAccountNav = () => {
           size="medium"
         />
       </div>
+
+      {isVerified && <NotificationBell />}
 
       {isVerified && (
         <Link to="/bookings" className="wh-foundation-account-link">

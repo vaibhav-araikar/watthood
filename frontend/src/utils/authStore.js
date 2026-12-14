@@ -792,3 +792,10 @@ export const bookingRequest = (operation, args, signal) => {
   if (!Object.hasOwn(bookingApi, operation)) throw new Error("Unsupported booking operation.");
   return runAuthenticatedRequest(token => bookingApi[operation](token, args, signal), true, signal);
 };
+
+// Notifications share the existing verified-account and session refresh guard.
+import { notificationApi } from "../services/notification.service.js";
+export const notificationRequest = (operation, args, signal) => {
+  if (!Object.hasOwn(notificationApi, operation)) throw new Error("Unsupported notification operation.");
+  return runAuthenticatedRequest(token => notificationApi[operation](token, args, signal), true, signal);
+};

@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {notificationParams,parseNotification,parseNotificationPage,parseCount,parseUpdated,mergeNotifications,notificationText,notificationLink,notificationError} from '../src/utils/notificationCenter.js';
+const row={id:'a'.repeat(24),bookingId:'b'.repeat(24),bookingStatus:'requested',audience:'driver',createdAt:'2026-12-14T10:00:00.000Z',readAt:null,address:'private'};
+test('Default notification query',()=>assert.deepEqual(notificationParams(),{limit:20}));
+test('Unread and cursor query',()=>assert.deepEqual(notificationParams(true,'abc_123'),{limit:20,unread:'true',cursor:'abc_123'}));
+test('Reject invalid notification filters',()=>{assert.throws(()=>notificationParams('true'));assert.throws(()=>notificationParams(false,'bad cursor'));});
+test('Notification response allowlist',()=>assert.equal(Object.hasOwn(parseNotification(row),'address'),false));
+test('Reject invalid notification IDs and audience',()=>{for(const change of [{id:'invalid'},{bookingId:'invalid'},{audience:'admin'},{bookingStatus:'unknown'}])assert.throws(()=>parseNotification({...row,...change}));});
+test('Validate notification dates',()=>{assert.throws(()=>parseNotification({...row,createdAt:'invalid'}));assert.throws(()=>parseNotification({...row,readAt:'2026-12-13T10:00:00.000Z'}));assert.ok(parseNotification({...row,readAt:row.createdAt}).readAt);});
+test('Validate pagination metadata and page size',()=>{assert.throws(()=>parseNotificationPage({notifications:[]}));assert.throws(()=>parseNotificationPage({notifications:Array(21).fill(row),nextCursor:null}));assert.equal(parseNotificationPage({notifications:[row],nextCursor:null}).notifications.length,1);});
+test('Unread count validation',()=>{assert.equal(parseCount({count:0}),0);for(const count of [-1,1.5,'1',null])assert.throws(()=>parseCount({count}));});
+test('Bulk update response validation',()=>{assert.equal(parseUpdated({updated:2}),2);assert.throws(()=>parseUpdated({updated:-1}));});
+test('Merge notification pages without duplicates',()=>assert.equal(mergeNotifications([row],[{...row,readAt:row.createdAt}])[0].readAt,row.createdAt));
+test('Audience-specific text and links',()=>{assert.equal(notificationText(row).title,'Booking requested');assert.equal(notificationText({...row,audience:'host'}).title,'New booking request');assert.equal(notificationLink({...row,audience:'host'}),null);assert.equal(notificationLink(row),`/bookings/${row.bookingId}`);});
+test('Safe error messages',()=>{assert.match(notificationError({response:{status:404,data:{message:'secret'}}}),/unavailable/);assert.doesNotMatch(notificationError({message:'secret'}),/secret/);});
