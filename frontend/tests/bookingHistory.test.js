@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {historyParams,parseHistoryPage,mergeHistory,historyError,bookingDate,BOOKING_STATUSES} from '../src/utils/bookingHistory.js';
+const row={id:'a'.repeat(24),status:'confirmed',startsAt:'2026-12-16T04:30:00.000Z',endsAt:'2026-12-16T05:30:00.000Z',connector:'type2',powerKW:7.4,pricePerKWhPaise:1000,address:'private'};
+const page=(bookings=[row],nextCursor=null)=>({bookings,nextCursor});
+test('Driver history default query',()=>assert.deepEqual(historyParams(),{as:'driver',limit:20}));
+test('Status and cursor filters',()=>assert.deepEqual(historyParams('confirmed','abc_123'),{as:'driver',limit:20,status:'confirmed',cursor:'abc_123'}));
+test('Reject invalid status',()=>assert.throws(()=>historyParams('admin')));
+test('Reject invalid cursor',()=>assert.throws(()=>historyParams('','bad cursor')));
+test('Parse all supported statuses',()=>{for(const status of Object.keys(BOOKING_STATUSES))assert.equal(parseHistoryPage(page([{...row,status}])).bookings[0].status,status);});
+test('Exclude private fields',()=>assert.equal(Object.hasOwn(parseHistoryPage(page()).bookings[0],'address'),false));
+test('Reject malformed booking',()=>assert.throws(()=>parseHistoryPage(page([{...row,id:'bad'}]))));
+test('Reject missing pagination metadata',()=>assert.throws(()=>parseHistoryPage({bookings:[]})));
+test('Reject reversed dates',()=>assert.throws(()=>parseHistoryPage(page([{...row,endsAt:row.startsAt}]))));
+test('Merge pages without duplicate booking IDs',()=>assert.deepEqual(mergeHistory([row],[{...row,status:'cancelled'},{...row,id:'b'.repeat(24)}]).map(r=>r.status),['cancelled','confirmed']));
+test('Disabled environment error is not empty history',()=>assert.match(historyError({response:{status:404}}),/unavailable/));
+test('Format dates using IST',()=>assert.match(bookingDate(row.startsAt),/10:00/));

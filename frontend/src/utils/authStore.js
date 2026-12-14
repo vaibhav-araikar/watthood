@@ -785,3 +785,10 @@ export const verifyAccountEmailChange = (data) =>
     clearSession("unauthenticated", null, "Email changed successfully. Sign in with your new email address.");
     return response.data;
   });
+
+// Booking requests use the same authenticated session and refresh guard.
+import { bookingApi } from "../services/booking.service.js";
+export const bookingRequest = (operation, args, signal) => {
+  if (!Object.hasOwn(bookingApi, operation)) throw new Error("Unsupported booking operation.");
+  return runAuthenticatedRequest(token => bookingApi[operation](token, args, signal), true, signal);
+};

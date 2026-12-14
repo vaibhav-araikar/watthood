@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compatibleConnectors,indiaDate,dayWindow,intervalFromSlots,bookingError,rupees} from '../src/utils/driverBooking.js';
+const now=Date.parse('2026-12-14T10:02:00.000Z');
+test('Use India date independent of browser timezone',()=>assert.equal(indiaDate(Date.parse('2026-12-14T20:00:00Z')),'2026-12-15'));
+test('Intersect supported connectors only',()=>assert.deepEqual(compatibleConnectors({connectorTypes:['type2','other']},{connectorTypes:['type2','other']}),['type2']));
+test('No compatible vehicle before selection',()=>assert.deepEqual(compatibleConnectors(null,{}),[]));
+test('Round first slot beyond minimum lead time',()=>assert.equal(dayWindow('2026-12-14',now).startsAt,'2026-12-14T10:30:00.000Z'));
+test('Use local midnight for daily query',()=>assert.equal(dayWindow('2026-12-15',now).startsAt,'2026-12-14T18:30:00.000Z'));
+test('Clamp last day to seven-day horizon',()=>assert.equal(dayWindow('2026-12-21',now).endsAt,'2026-12-21T10:00:00.000Z'));
+test('Reject past and invalid dates',()=>{assert.throws(()=>dayWindow('2026-12-13',now));assert.throws(()=>dayWindow('2026-02-30',now));});
+const a='2026-12-14T10:30:00.000Z',b='2026-12-14T11:00:00.000Z';
+test('Build contiguous charging interval',()=>assert.deepEqual(intervalFromSlots([a,b],a,2),{startsAt:a,endsAt:'2026-12-14T11:30:00.000Z'}));
+test('Reject unavailable gaps and excessive durations',()=>{assert.throws(()=>intervalFromSlots([a],a,2));assert.throws(()=>intervalFromSlots([a],a,17));});
+test('Show unavailable estimate instead of zero',()=>assert.equal(rupees(null),'Unavailable'));
+test('Do not expose raw error response',()=>assert.match(bookingError({response:{status:404,data:{message:'secret'}}}),/not enabled/));

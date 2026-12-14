@@ -78,10 +78,10 @@ export default function DiscoveryPage() {
         {busy ? <p role="status">Searching verified chargers…</p> : !searched ? <p>Select a search location and apply filters.</p> : !chargers.length ? <div className="wh-discovery-empty"><strong>No chargers in this search</strong><p>Try a larger radius or fewer filters.</p><button type="button" onClick={() => {setFilters(defaultFilters); setFiltersOpen(true);}}>Reset filters</button></div> : null}
         {chargers.map(c => <button type="button" key={c._id} className="wh-discovery-card" aria-pressed={selected === c._id} onClick={() => select(c._id)}><strong>{c.chargingType?.toUpperCase()} charger · {c.powerKW} kW</strong><span>{c.city || "Area unavailable"} · approx. within {c.distanceBandKm} km</span><span>{(c.connectorTypes || []).map(k => CONNECTORS[k] || k).join(", ")}</span><span>{priceLabel(c.pricePerKWhPaise)}</span></button>)}
         {detailBusy && <p role="status">Loading charger details…</p>}{detailError && <p role="alert">{detailError}</p>}
-        {details && <article className="wh-discovery-details"><h3>Charger details</h3><p>{details.city} · {details.chargingType?.toUpperCase()} · {details.powerKW} kW</p><p>{(details.connectorTypes || []).map(k => CONNECTORS[k] || k).join(", ")}</p><p>{priceLabel(details.pricePerKWhPaise)}</p><p>Exact address is private. Availability may change.</p><button disabled>Booking coming soon</button></article>}
+        {details && <article className="wh-discovery-details"><h3>Charger details</h3><p>{details.city} · {details.chargingType?.toUpperCase()} · {details.powerKW} kW</p><p>{(details.connectorTypes || []).map(k => CONNECTORS[k] || k).join(", ")}</p><p>{priceLabel(details.pricePerKWhPaise)}</p><p>Exact address is private. Availability may change.</p><Link to={`/book/${selected}`}>Check booking availability</Link></article>}
       </section>
       <DiscoveryMap center={center} chargers={chargers} selectedId={selected} onSelect={select} onLocation={chooseLocation} onSearchArea={p => { chooseLocation(p); search(null, p); }} busy={busy} />
     </div>
-    <p className="wh-discovery-note">Discovery only. Prices shown are listed electricity prices; booking and final charges are not yet enabled.</p>
+    <p className="wh-discovery-note">Prices shown are listed electricity prices. Booking availability and activation are checked by the server.</p>
   </main>;
 }
