@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import rateLimit from 'express-rate-limit';
+import { discloseBookingLocation } from '../services/bookingLocation.service.js';
 import { reserveBooking } from '../services/bookingReservation.service.js';
 import { changeBookingLifecycle } from '../services/bookingLifecycle.service.js';
 import { bookingApiEnabled, actionBody, publicBooking } from '../utils/bookingApi.js';
@@ -40,6 +41,10 @@ const account=[authenticate,requireVerifiedAccount,requireRoles('driver','pendin
 const writeLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>String(req.auth.userId)});
 router.post('/',gate,...account,writeLimiter,async(req,res,next)=>{
   try {const data=await reserveBooking(req.auth,req.body);res.status(data.replayed?200:201).json({success:true,data});}catch(error){next(error);}
+});
+const locationLimiter=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>String(req.auth.userId)});
+router.get('/:id/location',gate,...account,locationLimiter,async(req,res,next)=>{
+  try {res.json({success:true,data:await discloseBookingLocation(req.auth,req.params.id)});}catch(error){next(error);}
 });
 router.get('/:id',gate,...account,chargerReadLimiter,async(req,res,next)=>{
   try {
