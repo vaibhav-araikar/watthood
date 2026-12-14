@@ -1,3 +1,4 @@
+import { enqueueBookingNotification } from './bookingNotification.service.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import BookingSlot from '../models/bookingSlot.model.js';
@@ -48,6 +49,7 @@ export async function reserveBooking(auth,body){
       if(await BookingSlot.exists({chargerId:charger._id,startsAt:{$in:slots}}).session(session)) throw bookingError(409,'Slots unavailable');
       const [booking]=await Booking.create([{driverId:driver._id,hostId:host._id,chargerId:charger._id,vehicleId:vehicle._id,connector:input.connector,startsAt:input.startsAt,endsAt:input.endsAt,responseDeadline:requestDeadline(input.startsAt,now),idempotencyKey:input.idempotencyKey,powerKW:charger.powerKW,pricePerKWhPaise:charger.pricePerKWhPaise}],{session});
       await BookingSlot.insertMany(slots.map(startsAt=>({bookingId:booking._id,chargerId:charger._id,startsAt})),{session,ordered:true});
+      await enqueueBookingNotification(booking, 'requested', 0, session);
       return response(booking,false);
     });
   } catch(error){if(error.code===11000) throw bookingError(409,'Reservation conflict; retry with same key');throw error;}

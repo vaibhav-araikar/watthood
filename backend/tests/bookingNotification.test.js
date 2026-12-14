@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bookingNotificationEvent } from '../src/utils/bookingNotification.js';
+const booking = {_id:'a'.repeat(24),driverId:'b'.repeat(24),hostId:'c'.repeat(24),address:'private',token:'secret'};
+test('Requested notification has deterministic identity',()=>{const event=bookingNotificationEvent(booking,'requested',0);assert.equal(event._id,booking._id+':0');assert.equal(event.state,'pending');});
+test('Revision separates successive events',()=>assert.notEqual(bookingNotificationEvent(booking,'confirmed',1)._id,bookingNotificationEvent(booking,'cancelled',2)._id));
+test('Same revision has same identity even for competing statuses',()=>assert.equal(bookingNotificationEvent(booking,'confirmed',1)._id,bookingNotificationEvent(booking,'cancelled',1)._id));
+test('Event allowlist excludes sensitive fields',()=>assert.deepEqual(Object.keys(bookingNotificationEvent(booking,'requested',0)).sort(),['_id','bookingId','driverId','hostId','revision','bookingStatus','eventType','state'].sort()));
+test('Reject unsupported event status',()=>assert.throws(()=>bookingNotificationEvent(booking,'completed',2)));
+test('Reject invalid revision',()=>{for(const rev of [-1,0.5,NaN,'1'])assert.throws(()=>bookingNotificationEvent(booking,'confirmed',rev));});
+test('Reject invalid initial status or revision',()=>{assert.throws(()=>bookingNotificationEvent(booking,'requested',1));assert.throws(()=>bookingNotificationEvent(booking,'confirmed',0));});
+test('Reject missing or malformed references',()=>{for(const key of ['_id','driverId','hostId'])assert.throws(()=>bookingNotificationEvent({...booking,[key]:null},'requested',0));});
+test('All supported lifecycle event statuses map correctly',()=>{for(const status of ['confirmed','cancelled','expired','rejected'])assert.equal(bookingNotificationEvent(booking,status,1).bookingStatus,status);});

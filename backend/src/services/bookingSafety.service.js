@@ -1,3 +1,4 @@
+import { enqueueBookingNotification } from './bookingNotification.service.js';
 import Booking from '../models/booking.model.js';
 import BookingSlot from '../models/bookingSlot.model.js';
 import { bookingError } from '../utils/bookingReservation.js';
@@ -21,6 +22,7 @@ export async function cancelBookingsForSuspension({driverId, hostId, chargerId, 
     if (updated.modifiedCount!==1) throw new BookingSafetyConflict('Booking changed during suspension');
     const deleted = await BookingSlot.deleteMany({bookingId:booking._id},{session});
     if (deleted.deletedCount!==count) throw new BookingSafetyConflict('Slot release conflict');
+    await enqueueBookingNotification(booking, 'cancelled', booking.revision+1, session);
   }
   return bookings.length;
 }

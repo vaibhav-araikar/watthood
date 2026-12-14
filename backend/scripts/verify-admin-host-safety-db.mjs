@@ -1,3 +1,4 @@
+import NotificationOutbox from '../src/models/notificationOutbox.model.js';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
@@ -29,7 +30,7 @@ try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);connected=true;
   process.env.ADMIN_AUTH_ENABLED='true';process.env.ADMIN_ORIGIN='http://localhost:5174';
-  for(const model of [Admin,AdminSession,AdminAuditLog,User,Host,Charger,AuthSession,OtpChallenge,HostOtpChallenge,PasswordReset,EmailChangeChallenge,Booking,BookingSlot])await model.createIndexes();
+  for(const model of [NotificationOutbox,Admin,AdminSession,AdminAuditLog,User,Host,Charger,AuthSession,OtpChallenge,HostOtpChallenge,PasswordReset,EmailChangeChallenge,Booking,BookingSlot])await model.createIndexes();
   const now=new Date(),expiresAt=new Date(Date.now()+600000),userId=oid();
   const address={addressLine1:'Synthetic test address',city:'Nagpur',state:'Maharashtra',postalCode:'440001',country:'India'};
   await User.collection.insertOne({_id:userId,name:'Synthetic reviewer fixture',email:'charger-owner@example.test',phone:'9000000001',passwordHash:'synthetic',role:'verified_host',accountStatus:'active',emailVerifiedAt:now,createdAt:now,updatedAt:now});
@@ -112,6 +113,7 @@ try {
   await hostPatch(owner,'suspended',409);
   assert.equal((await getUser()).accountStatus,'active');
   assert.equal((await Booking.findById(confirmedBooking._id)).status,'confirmed');
+  assert.equal(await NotificationOutbox.countDocuments({bookingId:{$in:[pendingBooking._id,confirmedBooking._id]}}),0);
   await BookingSlot.create({bookingId:pendingBooking._id,chargerId:good._id,startsAt:pendingBooking.startsAt});
   // Exactly one concurrent suspension can succeed.
   const sendHost=()=>fetch(base+hostPath,{method:'PATCH',headers:{Authorization:`Bearer ${tokens.super_admin}`,Origin:process.env.ADMIN_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(hostBody(owner)),signal:AbortSignal.timeout(20000)});
@@ -137,6 +139,8 @@ try {
   await patch(independent,'suspend',200,{token:tokens.operations_admin});
   assert.equal((await Booking.findById(independentBooking._id)).status,'cancelled');
   assert.equal(await BookingSlot.countDocuments({bookingId:independentBooking._id}),0);
+  for(const booking of [pendingBooking,confirmedBooking,independentBooking]){const events=await NotificationOutbox.find({bookingId:booking._id}).lean();assert.equal(events.length,1);assert.equal(events[0].bookingStatus,'cancelled');assert.equal(events[0].revision,1);}
+  console.log('PASS: Suspension notification events and rollback');
   console.log('PASS: Booking cancellation, rollback and atomic slot release during host and charger suspension');
   const blocked=await Charger.findById(independent._id).lean();assert.equal(blocked.status,'suspended');assert.equal(blocked.availabilityStatus,'offline');
   assert.equal(await AdminAuditLog.countDocuments({action:'charger.reopen',targetId:good._id}),1);

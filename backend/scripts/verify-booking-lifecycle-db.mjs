@@ -1,3 +1,5 @@
+import { bookingNotificationEvent } from '../src/utils/bookingNotification.js';
+import NotificationOutbox from '../src/models/notificationOutbox.model.js';
 import assert from 'node:assert/strict';
 import {startBookingScheduler} from '../src/utils/bookingScheduler.js';
 import {randomUUID} from 'node:crypto';
@@ -19,7 +21,7 @@ const oid=()=>new mongoose.Types.ObjectId();
 try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);
-  for(const M of [Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession]) await M.createIndexes();
+  for(const M of [NotificationOutbox,Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession]) await M.createIndexes();
   await verifyReservationIndexes();
   const now=new Date(),owner=oid(),host=oid(),charger=oid();
   const makeUser=async(role,i)=>{const _id=oid();await User.collection.insertOne({_id,role,accountStatus:'active',emailVerifiedAt:now,email:`booking${i}@example.test`,phone:`900000000${i}`,name:'Synthetic test user',passwordHash:'fixture'});return _id;};
@@ -70,6 +72,27 @@ try {
   assert.equal((await Booking.findById(scheduled.id).lean()).status,'expired');
   assert.equal(await BookingSlot.countDocuments({bookingId:scheduled.id}),0);
   assert.equal((await Booking.findById(scheduled.id).lean()).revision,1);
+  // Every committed transition has one event; retries and rejected actions have none.
+  const bookings = await Booking.find().lean();
+  for (const booking of bookings) {
+    const events = await NotificationOutbox.find({bookingId:booking._id}).sort({revision:1}).lean();
+    assert.deepEqual(events.map(e=>e.revision), Array.from({length:booking.revision+1},(_,i)=>i));
+    assert.equal(events[0].bookingStatus,'requested');
+    assert.equal(events.at(-1).bookingStatus,booking.status);
+    assert.ok(events.every(e=>e.state==='pending' && String(e.driverId)===String(booking.driverId) && String(e.hostId)===String(booking.hostId)));
+  }
+  // Force a transaction failure by inserting the next event before a valid cancellation.
+  const rollback = await reserveBooking(d.auth,body(d,'outbox_rollback_key',9));
+  const rollbackBooking = await Booking.findById(rollback.id).lean();
+  const collision = bookingNotificationEvent(rollbackBooking,'cancelled',1);
+  await NotificationOutbox.create(collision);
+  await assert.rejects(changeBookingLifecycle(d.auth,rollback.id,{action:'cancel',revision:0}),e=>e.code===11000);
+  assert.equal((await Booking.findById(rollback.id)).status,'requested');
+  assert.equal(await BookingSlot.countDocuments({bookingId:rollback.id}),2);
+  await NotificationOutbox.deleteOne({_id:collision._id});
+  await changeBookingLifecycle(d.auth,rollback.id,{action:'cancel',revision:0});
+  assert.equal(await NotificationOutbox.countDocuments({bookingId:rollback.id}),2);
+  console.log('PASS: Transactional notification outbox, replay deduplication and rollback');
   console.log('PASS: Scheduler startup, concurrent workers and atomic expiration');
   console.log('ALL BOOKING LIFECYCLE DATABASE CHECKS PASSED');
 } finally {

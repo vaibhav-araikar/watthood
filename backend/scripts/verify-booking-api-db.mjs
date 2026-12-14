@@ -1,3 +1,4 @@
+import NotificationOutbox from '../src/models/notificationOutbox.model.js';
 import assert from 'node:assert/strict';
 import {generateAccessToken} from '../src/utils/jwt.js';
 import express from 'express';
@@ -24,7 +25,7 @@ const oid=()=>new mongoose.Types.ObjectId();
 try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);
-  for(const M of [Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession,BookingLocationAccess]) await M.createIndexes();
+  for(const M of [NotificationOutbox,Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession,BookingLocationAccess]) await M.createIndexes();
   await verifyReservationIndexes();
   const now=new Date(),owner=oid(),host=oid(),charger=oid();
   const makeUser=async(role,i)=>{const _id=oid();await User.collection.insertOne({_id,role,accountStatus:'active',emailVerifiedAt:now,email:`booking${i}@example.test`,phone:`900000000${i}`,name:'Synthetic test user',passwordHash:'fixture'});return _id;};

@@ -1,3 +1,4 @@
+import { enqueueBookingNotification } from './bookingNotification.service.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import BookingSlot from '../models/bookingSlot.model.js';
@@ -19,6 +20,7 @@ async function apply(b,plan,session){
   const r=await Booking.updateOne({_id:b._id,status:b.status,revision:b.revision},{$set:{status:plan.status},$inc:{revision:1}},{session,runValidators:true});
   if(r.modifiedCount!==1)throw bookingError(409,'Booking changed');
   if(plan.releaseSlots){const deleted=await BookingSlot.deleteMany({bookingId:b._id},{session});if(deleted.deletedCount!==slots.length)throw bookingError(409,'Slot release conflict');}
+  await enqueueBookingNotification(b, plan.status, b.revision+1, session);
   return {id:String(b._id),status:plan.status,revision:b.revision+1};
 }
 // Internal only: do not mount routes until safety coordination and disclosure policy are complete.
