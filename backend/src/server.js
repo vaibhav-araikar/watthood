@@ -9,6 +9,9 @@ import AccountPreference from "./models/accountPreference.model.js";
 import Vehicle from "./models/vehicle.model.js";
 import Host from "./models/host.model.js";
 import Charger from "./models/charger.model.js";
+import Notification from "./models/notification.model.js";
+import { processBookingNotifications } from "./services/notificationDelivery.service.js";
+import { startNotificationWorker } from "./utils/notificationWorker.js";
 import NotificationOutbox from "./models/notificationOutbox.model.js";
 import BookingLocationAccess from "./models/bookingLocationAccess.model.js";
 import Booking from "./models/booking.model.js";
@@ -86,6 +89,7 @@ const startServer = async () => {
     await BookingSlot.createIndexes();
     await BookingLocationAccess.createIndexes();
     await NotificationOutbox.createIndexes();
+    await Notification.createIndexes();
     await verifyReservationIndexes();
 
     // Initialize email-change indexes before accepting requests
@@ -109,11 +113,14 @@ const startServer = async () => {
     const scheduler = bookingApiEnabled(process.env, mongoose.connection.name)
       ? startBookingScheduler({expire: expireRequestedBookings}) : null;
 
+    const notificationWorker = bookingApiEnabled(process.env, mongoose.connection.name)
+      ? startNotificationWorker({processBatch: processBookingNotifications}) : null;
+
     // Handle server startup errors
     server.on("error", async (error) => {
       console.error("Server error:", error.code || error.name);
 
-      await scheduler?.stop();
+      await Promise.all([scheduler?.stop(), notificationWorker?.stop()]);
       await mongoose.disconnect();
       process.exit(1);
     });
@@ -123,7 +130,7 @@ const startServer = async () => {
     const shutdown = () => {
       if (shuttingDown) return;
       shuttingDown = true;
-      const stopped = scheduler?.stop();
+      const stopped = Promise.all([scheduler?.stop(), notificationWorker?.stop()]);
       server.close(async () => {
         await stopped;
         await mongoose.disconnect();

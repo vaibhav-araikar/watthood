@@ -1,3 +1,7 @@
+import Notification from '../src/models/notification.model.js';
+import NotificationPreference from '../src/models/notificationPreference.model.js';
+import notificationRoutes from '../src/routes/notification.routes.js';
+import {processBookingNotifications} from '../src/services/notificationDelivery.service.js';
 import NotificationOutbox from '../src/models/notificationOutbox.model.js';
 import assert from 'node:assert/strict';
 import {generateAccessToken} from '../src/utils/jwt.js';
@@ -25,7 +29,7 @@ const oid=()=>new mongoose.Types.ObjectId();
 try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);
-  for(const M of [NotificationOutbox,Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession,BookingLocationAccess]) await M.createIndexes();
+  for(const M of [Notification,NotificationPreference,NotificationOutbox,Booking,BookingSlot,User,Host,Charger,Vehicle,AuthSession,BookingLocationAccess]) await M.createIndexes();
   await verifyReservationIndexes();
   const now=new Date(),owner=oid(),host=oid(),charger=oid();
   const makeUser=async(role,i)=>{const _id=oid();await User.collection.insertOne({_id,role,accountStatus:'active',emailVerifiedAt:now,email:`booking${i}@example.test`,phone:`900000000${i}`,name:'Synthetic test user',passwordHash:'fixture'});return _id;};
@@ -67,7 +71,7 @@ try {
   const final=await Booking.findById(race.id).lean();assert.equal(final.revision,1);assert.equal(await BookingSlot.countDocuments(),final.status==='confirmed'?2:0);
   // Use only synthetic fixtures and an isolated database. No production credentials.
   process.env.JWT_ACCESS_SECRET=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
-  const app=express();app.use(express.json());app.use('/api/v1/bookings',bookingRoutes);app.use(errorHandler);
+  const app=express();app.use(express.json());app.use('/api/v1/bookings',bookingRoutes);app.use('/api/v1/notifications',notificationRoutes);app.use(errorHandler);
   server=app.listen(0,'127.0.0.1');await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});
   const base='http://127.0.0.1:'+server.address().port+'/api/v1/bookings';
   const token=auth=>generateAccessToken(auth.userId,true,auth.sessionId);
@@ -128,6 +132,43 @@ try {
   await call('GET','?driverId=other',d.auth,null,400);
   await call('GET','',null,null,401);
   console.log('PASS: Booking history ownership, filters, pagination and privacy');
+  // In-app delivery, opt-out, concurrent workers, dead-letter isolation and owner-scoped APIs.
+  await NotificationPreference.create({userId:ownerId,channels:{inApp:false}});
+  const pendingCount=await NotificationOutbox.countDocuments({state:'pending'});
+  assert.ok(pendingCount>0);
+  const runs=await Promise.all([processBookingNotifications(100),processBookingNotifications(100)]);
+  assert.equal(runs.reduce((n,r)=>n+r.processed,0),pendingCount);
+  assert.equal(await NotificationOutbox.countDocuments({state:'pending'}),0);
+  assert.equal(await Notification.countDocuments({recipientId:ownerId}),0);
+  const expected=await NotificationOutbox.countDocuments({driverId:d.auth.userId});
+  assert.equal(await Notification.countDocuments({recipientId:d.auth.userId}),expected);
+  assert.equal((await processBookingNotifications()).processed,0);
+  const badId=oid();
+  await NotificationOutbox.create({_id:String(badId)+':0',bookingId:badId,driverId:d.auth.userId,hostId:host,revision:0,bookingStatus:'requested',eventType:'booking.status_changed',attempts:4});
+  assert.equal((await processBookingNotifications()).failed,1);
+  assert.equal((await NotificationOutbox.findById(String(badId)+':0').lean()).state,'dead_letter');
+  assert.equal(await Notification.countDocuments({bookingId:badId}),0);
+  const notificationBase=base.replace('/bookings','/notifications');
+  async function notify(method,path,auth,status){
+    const response=await fetch(notificationBase+path,{method,headers:auth?{Authorization:'Bearer '+token(auth)}:{}});
+    const result=await response.json();assert.equal(response.status,status,method+' '+path);assert.equal(response.headers.get('cache-control'),'no-store');return result.data;
+  }
+  await notify('GET','',null,401);
+  await notify('GET','?recipientId=other',d.auth,400);
+  const page=await notify('GET','?limit=1',d.auth,200);
+  assert.equal(page.notifications.length,1);assert.ok(page.nextCursor);
+  const item=page.notifications[0];
+  for(const field of ['recipientId','eventId','address','location'])assert.equal(Object.hasOwn(item,field),false);
+  const next=await notify('GET','?limit=1&cursor='+page.nextCursor,d.auth,200);
+  assert.notEqual(next.notifications[0].id,item.id);
+  await notify('PATCH','/'+item.id+'/read',contenders[1-win].auth,404);
+  assert.equal((await notify('GET','/unread-count',d.auth,200)).count,expected);
+  const read=await notify('PATCH','/'+item.id+'/read',d.auth,200);assert.ok(read.readAt);
+  assert.equal((await notify('PATCH','/'+item.id+'/read',d.auth,200)).readAt,read.readAt);
+  assert.equal((await notify('PATCH','/read-all',d.auth,200)).updated,expected-1);
+  assert.equal((await notify('GET','/unread-count',d.auth,200)).count,0);
+  assert.equal((await notify('GET','?unread=true',d.auth,200)).notifications.length,0);
+  console.log('PASS: Notification delivery, concurrent workers, preferences, dead-letter and read APIs');
   console.log('ALL CONTROLLED BOOKING API AND DATABASE CHECKS PASSED');
 } finally {
   if(server)await new Promise(resolve=>server.close(resolve));

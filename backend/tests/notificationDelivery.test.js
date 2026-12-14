@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {allowsBookingNotification,failurePlan,parseNotificationQuery,notificationFilter,notificationCursor,publicNotification} from '../src/utils/notificationDelivery.js';
+import {startNotificationWorker} from '../src/utils/notificationWorker.js';
+const active={accountStatus:'active',emailVerifiedAt:new Date()};
+test('Deliver to verified active account using defaults',()=>assert.equal(allowsBookingNotification(active),true));
+test('Skip suspended and unverified recipients',()=>{assert.equal(allowsBookingNotification({...active,accountStatus:'suspended'}),false);assert.equal(allowsBookingNotification({...active,emailVerifiedAt:null}),false);});
+test('Respect in-app opt-out',()=>assert.equal(allowsBookingNotification(active,{channels:{inApp:false}}),false));
+test('Respect booking category opt-out',()=>assert.equal(allowsBookingNotification(active,{categories:{bookingUpdates:false}}),false));
+test('Retry with exponential backoff',()=>{assert.equal(+failurePlan(0,new Date(0)).nextAttemptAt,30000);assert.equal(+failurePlan(3,new Date(0)).nextAttemptAt,240000);});
+test('Dead-letter after fifth failure',()=>assert.deepEqual(failurePlan(4,new Date(0)),{attempts:5,state:'dead_letter',nextAttemptAt:null}));
+test('Reject invalid attempt counter',()=>assert.throws(()=>failurePlan(-1,new Date())));
+test('Default and unread notification queries',()=>{assert.deepEqual(parseNotificationQuery({}),{limit:20,after:undefined,unread:false});assert.equal(parseNotificationQuery({unread:'true'}).unread,true);});
+test('Reject caller-supplied owner and invalid filters',()=>{for(const q of [{recipientId:'x'},{limit:'51'},{unread:'1'},{cursor:'bad'}])assert.throws(()=>parseNotificationQuery(q),{status:400});});
+test('Cursor preserves stable owner-scoped pagination',()=>{const row={_id:'0123456789abcdef01234567',createdAt:new Date('2026-01-01')};const filter=notificationFilter(parseNotificationQuery({cursor:notificationCursor(row),unread:'true'}),'owner');assert.equal(filter.recipientId,'owner');assert.equal(filter.readAt,null);assert.equal(filter.$or[1]._id.$lt,row._id);});
+test('Notification response excludes sensitive and internal fields',()=>{const row=publicNotification({_id:'id',bookingId:'b',bookingStatus:'confirmed',audience:'driver',address:'private',eventId:'internal',recipientId:'owner'});assert.deepEqual(Object.keys(row),['id','bookingId','bookingStatus','audience','createdAt','readAt']);});
+test('Worker starts and stops without overlapping or rescheduling',async()=>{let release,calls=0,timers=0;const worker=startNotificationWorker({processBatch:()=>{calls++;return new Promise(r=>{release=r;});},schedule:()=>{timers++;},logger:{}});await Promise.resolve();const stopped=worker.stop();release({processed:1,failed:0});await stopped;assert.equal(calls,1);assert.equal(timers,0);});
