@@ -66,6 +66,8 @@ const ChargersPage = lazyRoute(
 
 const DiscoveryPage = lazyRoute(() => import("../pages/discovery/DiscoveryPage.jsx"));
 
+const BookingDetailsPage = lazyRoute(() => import("../pages/bookings/BookingDetailsPage.jsx"));
+
 const MyBookingsPage = lazyRoute(() => import("../pages/bookings/MyBookingsPage.jsx"));
 
 const DriverBookingPage = lazyRoute(() => import("../pages/bookings/DriverBookingPage.jsx"));
@@ -102,6 +104,7 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute />}>
         <Route path="/discover" element={<DiscoveryPage />} />
         <Route path="/bookings" element={<MyBookingsPage />} />
+        <Route path="/bookings/:bookingId" element={<BookingDetailsPage />} />
         <Route path="/book/:chargerId" element={<DriverBookingPage />} />
         <Route path="/account" element={<AccountLayout />}>
           <Route index element={<Navigate to="profile" replace />} />

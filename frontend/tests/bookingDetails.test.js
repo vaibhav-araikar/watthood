@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseDetails,canCancel,canReveal,parseLocation,detailError} from '../src/utils/bookingDetails.js';
+const id='a'.repeat(24),start=Date.parse('2027-01-01T10:00:00Z'),b={id,status:'confirmed',startsAt:new Date(start).toISOString(),endsAt:new Date(start+3600000).toISOString(),responseDeadline:new Date(start-3600000).toISOString(),revision:2,secret:'private'};
+const loc={address:{addressLine1:'Example',city:'Nagpur',state:'Maharashtra',postalCode:'440001',country:'India',secret:'private'},location:{type:'Point',coordinates:[79,21]}};
+test('Details allowlist excludes private fields',()=>{assert.equal(parseDetails(b,id).revision,2);assert.equal(parseDetails(b,id).secret,undefined)});
+test('Reject mismatched reference',()=>assert.throws(()=>parseDetails(b,'b'.repeat(24))));
+test('Reject invalid revision',()=>assert.throws(()=>parseDetails({...b,revision:-1},id)));
+test('Cancellation respects start time',()=>{assert.equal(canCancel(b,start-1),true);assert.equal(canCancel(b,start),false)});
+test('Requested cancellation respects response deadline',()=>assert.equal(canCancel({...b,status:'requested'},start-3600000),false));
+test('Terminal booking cannot cancel',()=>assert.equal(canCancel({...b,status:'cancelled'},start-1),false));
+test('Location access time window',()=>{assert.equal(canReveal(b,start-86400001),false);assert.equal(canReveal(b,start-86400000),true);assert.equal(canReveal(b,start+3600000),false)});
+test('Requested booking cannot reveal location',()=>assert.equal(canReveal({...b,status:'requested'},start),false));
+test('Private location allowlist and coordinate order',()=>assert.deepEqual(parseLocation(loc),{address:'Example, Nagpur, Maharashtra, 440001, India',latitude:21,longitude:79}));
+test('Invalid coordinates rejected',()=>assert.throws(()=>parseLocation({...loc,location:{type:'Point',coordinates:[79,91]}})));
+test('Error does not expose private server response',()=>assert.equal(detailError({response:{status:404,data:{message:'private'}}},'location'),'Location unavailable or access not authorized.'));
