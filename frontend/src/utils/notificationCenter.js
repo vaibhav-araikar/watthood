@@ -22,5 +22,5 @@ export function notificationText(row){
   const descriptions={requested:row.audience==='host'?'A driver requested a charging slot.':'Your charging request is awaiting host approval.',confirmed:'The charging reservation was confirmed.',rejected:'The charging request was rejected.',cancelled:'The charging reservation was cancelled.',expired:'The charging request expired before confirmation.'};
   return {title:titles[row.bookingStatus],description:descriptions[row.bookingStatus]};
 }
-export function notificationLink(row){return row.audience==='driver'&&idPattern.test(row.bookingId)?`/bookings/${row.bookingId}`:null;}
+export function notificationLink(row){return idPattern.test(row.bookingId)?(row.audience==='driver'?`/bookings/${row.bookingId}`:row.audience==='host'?`/host/bookings?booking=${row.bookingId}`:null):null;}
 export function notificationError(error){return ({401:'Sign in again to view notifications.',403:'Your account cannot access notifications.',404:'Notifications are unavailable or access is not authorized.',429:'Too many requests. Try again later.'})[error?.response?.status]||'Unable to complete this notification request. Please retry.';}

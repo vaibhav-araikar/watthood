@@ -8,5 +8,9 @@ export const bookingApi={
   bookingDetails:async(token,id,signal)=>data(await api.get(`/bookings/${encodeURIComponent(id)}`,config(token,signal))),
   location:async(token,id,signal)=>data(await api.get(`/bookings/${encodeURIComponent(id)}/location`,config(token,signal))),
   cancel:async(token,{id,revision},signal)=>data(await api.patch(`/bookings/${encodeURIComponent(id)}/cancel`,{revision},config(token,signal))),
+  hostAction:async(token,{id,revision,action},signal)=>{
+    if(!['accept','reject','cancel'].includes(action))throw Error('Invalid host action');
+    return data(await api.patch(`/bookings/${encodeURIComponent(id)}/${action}`,{revision},config(token,signal)));
+  },
   create:async(token,body,signal)=>data(await api.post('/bookings',body,config(token,signal))),
 };

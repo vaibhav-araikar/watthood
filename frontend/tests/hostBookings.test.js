@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hostHistoryParams,parseHostPage,hostActions,remainingSeconds,hostActionArgs,validateActionResult,hostActionError,validBookingId} from '../src/utils/hostBookings.js';
+const now=Date.parse('2026-12-16T10:00:00Z');
+const row={id:'a'.repeat(24),status:'requested',startsAt:'2026-12-16T11:00:00Z',endsAt:'2026-12-16T12:00:00Z',responseDeadline:'2026-12-16T10:15:00Z',revision:2,address:'private'};
+test('Host history scope and pagination',()=>assert.deepEqual(hostHistoryParams('requested','abc'),{as:'host',limit:20,status:'requested',cursor:'abc'}));
+test('Reject invalid history filters',()=>{assert.throws(()=>hostHistoryParams('bad'));assert.throws(()=>hostHistoryParams('','bad cursor'));});
+test('Host history allowlist and revision',()=>{const b=parseHostPage({bookings:[row],nextCursor:null}).bookings[0];assert.equal(b.revision,2);assert.equal(Object.hasOwn(b,'address'),false);});
+test('Reject invalid revision',()=>assert.throws(()=>parseHostPage({bookings:[{...row,revision:-1}],nextCursor:null})));
+test('Requested booking actions',()=>assert.deepEqual(hostActions(row,now),['accept','reject','cancel']));
+test('Confirmed booking actions',()=>assert.deepEqual(hostActions({...row,status:'confirmed'},now),['cancel']));
+test('Terminal booking actions denied',()=>{for(const status of ['expired','rejected','cancelled','completed','no_show','in_progress'])assert.deepEqual(hostActions({...row,status},now),[]);});
+test('Deadline and start boundary',()=>{assert.deepEqual(hostActions(row,Date.parse(row.responseDeadline)),[]);assert.deepEqual(hostActions({...row,status:'confirmed'},Date.parse(row.startsAt)),[]);});
+test('Response countdown',()=>{assert.equal(remainingSeconds(row,now),900);assert.equal(remainingSeconds(row,Date.parse(row.responseDeadline)),0);});
+test('Action payload and invalid action',()=>{assert.deepEqual(hostActionArgs(row,'accept',now),{id:row.id,revision:2,action:'accept'});assert.throws(()=>hostActionArgs(row,'delete',now));assert.throws(()=>hostActionArgs({...row,id:'bad'},'accept',now));});
+test('Validate action response',()=>{const args=hostActionArgs(row,'accept',now);assert.equal(validateActionResult({id:row.id,status:'confirmed',revision:3},args),'confirmed');assert.throws(()=>validateActionResult({id:row.id,status:'confirmed',revision:2},args));assert.throws(()=>validateActionResult({id:row.id,status:'cancelled',revision:3},args));});
+test('Safe error and notification reference',()=>{assert.match(hostActionError({response:{status:409}}),/Refresh/);assert.doesNotMatch(hostActionError({message:'private'}),/private/);assert.equal(validBookingId('bad'),false);});

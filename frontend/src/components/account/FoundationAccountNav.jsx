@@ -104,6 +104,12 @@ const FoundationAccountNav = () => {
 
       {isVerified && <NotificationBell />}
 
+      {isVerified && user.role === "verified_host" && (
+        <Link to="/host/bookings" className="wh-foundation-account-link">
+          Manage bookings <ArrowRight size={17} />
+        </Link>
+      )}
+
       {isVerified && (
         <Link to="/bookings" className="wh-foundation-account-link">
           My bookings <ArrowRight size={17} />

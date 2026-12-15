@@ -70,6 +70,8 @@ const NotificationCenterPage = lazyRoute(() => import("../pages/notifications/No
 
 const BookingDetailsPage = lazyRoute(() => import("../pages/bookings/BookingDetailsPage.jsx"));
 
+const HostBookingsPage = lazyRoute(() => import("../pages/bookings/HostBookingsPage.jsx"));
+
 const MyBookingsPage = lazyRoute(() => import("../pages/bookings/MyBookingsPage.jsx"));
 
 const DriverBookingPage = lazyRoute(() => import("../pages/bookings/DriverBookingPage.jsx"));
@@ -106,6 +108,7 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute />}>
         <Route path="/discover" element={<DiscoveryPage />} />
         <Route path="/notifications" element={<NotificationCenterPage />} />
+        <Route path="/host/bookings" element={<HostBookingsPage />} />
         <Route path="/bookings" element={<MyBookingsPage />} />
         <Route path="/bookings/:bookingId" element={<BookingDetailsPage />} />
         <Route path="/book/:chargerId" element={<DriverBookingPage />} />
