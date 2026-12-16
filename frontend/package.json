@@ -9,7 +9,7 @@
   "scripts": {
     "test": "node --test",
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build-production.mjs",
     "preview": "vite preview"
   },
   "keywords": [],
