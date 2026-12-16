@@ -1,3 +1,8 @@
+import {intervalFromSlots} from '../../frontend/src/utils/driverBooking.js';
+import {parseHistoryPage,historyParams} from '../../frontend/src/utils/bookingHistory.js';
+import {parseDetails,parseLocation,canReveal,canCancel} from '../../frontend/src/utils/bookingDetails.js';
+import {parseHostPage,hostHistoryParams,hostActionArgs,validateActionResult} from '../../frontend/src/utils/hostBookings.js';
+import {parseNotificationPage,parseCount,notificationLink} from '../../frontend/src/utils/notificationCenter.js';
 import Notification from '../src/models/notification.model.js';
 import NotificationPreference from '../src/models/notificationPreference.model.js';
 import notificationRoutes from '../src/routes/notification.routes.js';
@@ -169,6 +174,48 @@ try {
   assert.equal((await notify('GET','/unread-count',d.auth,200)).count,0);
   assert.equal((await notify('GET','?unread=true',d.auth,200)).notifications.length,0);
   console.log('PASS: Notification delivery, concurrent workers, preferences, dead-letter and read APIs');
+  // Cross-layer contract journey: actual HTTP responses consumed by the same pure
+  // frontend parsers and action builders used in the React pages. No browser is simulated.
+  await NotificationPreference.updateOne({userId:ownerId},{$set:{'channels.inApp':true}});
+  const journey=body(d,'api_contract_journey_01',12);
+  const availabilityPath='/chargers/'+journey.chargerId+'/availability?'+new URLSearchParams({vehicleId:journey.vehicleId,connector:journey.connector,startsAt:journey.startsAt,endsAt:journey.endsAt});
+  const available=await call('GET',availabilityPath,d.auth,null,200);
+  assert.equal(available.bookingEnabled,true);
+  assert.deepEqual(intervalFromSlots(available.slots,journey.startsAt,2),{startsAt:journey.startsAt,endsAt:journey.endsAt});
+  const request=await call('POST','',d.auth,journey,201);
+  assert.equal(request.status,'requested');
+  assert.equal((await call('GET',availabilityPath,d.auth,null,200)).slots.length,0);
+  const requested=parseDetails(await call('GET','/'+request.id,d.auth,null,200),request.id);
+  assert.equal(canReveal(requested),false);
+  await processBookingNotifications(100);
+  const hostNotifications=parseNotificationPage(await notify('GET','?limit=20',hostAuth,200));
+  const hostEvent=hostNotifications.notifications.find(n=>n.bookingId===request.id&&n.bookingStatus==='requested');
+  assert.ok(hostEvent);assert.equal(notificationLink(hostEvent),'/host/bookings?booking='+request.id);
+  assert.ok(parseCount(await notify('GET','/unread-count',hostAuth,200))>=1);
+  const pending=parseHostPage(await call('GET','?'+new URLSearchParams(hostHistoryParams('requested')),hostAuth,null,200));
+  const row=pending.bookings.find(x=>x.id===request.id);assert.ok(row);
+  const accept=hostActionArgs(row,'accept');
+  assert.equal(validateActionResult(await call('PATCH','/'+accept.id+'/'+accept.action,hostAuth,{revision:accept.revision},200),accept),'confirmed');
+  const confirmedDetail=parseDetails(await call('GET','/'+request.id,d.auth,null,200),request.id);
+  assert.equal(canReveal(confirmedDetail),true);assert.equal(canCancel(confirmedDetail),true);
+  assert.equal(parseLocation(await call('GET','/'+request.id+'/location',d.auth,null,200)).latitude,21);
+  await processBookingNotifications(100);
+  const driverNotifications=parseNotificationPage(await notify('GET','?limit=20',d.auth,200));
+  const driverEvent=driverNotifications.notifications.find(n=>n.bookingId===request.id&&n.bookingStatus==='confirmed');
+  assert.ok(driverEvent);assert.equal(notificationLink(driverEvent),'/bookings/'+request.id);
+  const history=parseHistoryPage(await call('GET','?'+new URLSearchParams(historyParams('confirmed')),d.auth,null,200));
+  assert.ok(history.bookings.some(x=>x.id===request.id));
+  await call('PATCH','/'+request.id+'/cancel',d.auth,{revision:requested.revision},409);
+  await call('PATCH','/'+request.id+'/cancel',d.auth,{revision:confirmedDetail.revision},200);
+  const cancelledDetail=parseDetails(await call('GET','/'+request.id,d.auth,null,200),request.id);
+  assert.equal(cancelledDetail.status,'cancelled');assert.equal(canReveal(cancelledDetail),false);
+  await call('GET','/'+request.id+'/location',d.auth,null,404);
+  assert.equal(await BookingSlot.countDocuments({bookingId:request.id}),0);
+  assert.equal((await call('GET',availabilityPath,d.auth,null,200)).slots.length,2);
+  await processBookingNotifications(100);
+  const cancelledEvents=parseNotificationPage(await notify('GET','?limit=20',hostAuth,200));
+  assert.ok(cancelledEvents.notifications.some(n=>n.bookingId===request.id&&n.bookingStatus==='cancelled'));
+  console.log('PASS: Cross-layer booking journey, frontend response contracts, host actions and notification navigation');
   console.log('ALL CONTROLLED BOOKING API AND DATABASE CHECKS PASSED');
 } finally {
   if(server)await new Promise(resolve=>server.close(resolve));
