@@ -1,3 +1,4 @@
+import { expirationFilter, processExpirationCandidates } from '../utils/expirationBatch.js';
 import { enqueueBookingNotification } from './bookingNotification.service.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
@@ -54,19 +55,14 @@ export async function changeBookingLifecycle(auth,id,body){
   });
 }
 // Explicit bounded maintenance operation, not an HTTP action or scheduled job.
-export async function expireRequestedBookings(limit=50){
+export async function expireRequestedBookings(limit=50,cursor=null){
   if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw bookingError(400,'Invalid expiration batch size');
   await verifyReservationIndexes();
-  const candidates=await Booking.find({status:'requested',responseDeadline:{$lte:new Date()}}).sort({responseDeadline:1,_id:1}).limit(limit).select('_id').lean();
-  let expired=0;
-  for(const candidate of candidates){
-    const changed=await mongoose.connection.transaction(async session=>{
+  const candidates=await Booking.find(expirationFilter(new Date(),cursor)).sort({responseDeadline:1,_id:1}).limit(limit).select('_id responseDeadline').lean();
+  return processExpirationCandidates(candidates,candidate=>mongoose.connection.transaction(async session=>{
       const now=new Date();
       const b=await Booking.findOne({_id:candidate._id,status:'requested',responseDeadline:{$lte:now}}).session(session).lean();
       if(!b)return false;
       await apply(b,planLifecycle(b,'expire','system',now),session);return true;
-    });
-    if(changed)expired++;
-  }
-  return {examined:candidates.length,expired};
+    }),limit);
 }

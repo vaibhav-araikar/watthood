@@ -72,6 +72,28 @@ try {
   assert.equal((await Booking.findById(scheduled.id).lean()).status,'expired');
   assert.equal(await BookingSlot.countDocuments({bookingId:scheduled.id}),0);
   assert.equal((await Booking.findById(scheduled.id).lean()).revision,1);
+  // A missing slot must roll back only its booking, not block the next candidate.
+  const broken=await reserveBooking(d.auth,body(d,'scheduler_broken_key',12));
+  const healthy=await reserveBooking(d.auth,body(d,'scheduler_healthy_key',15));
+  const brokenId=new mongoose.Types.ObjectId(broken.id),healthyId=new mongoose.Types.ObjectId(healthy.id);
+  await Booking.collection.updateOne({_id:brokenId},{$set:{responseDeadline:new Date(Date.now()-2000)}});
+  await Booking.collection.updateOne({_id:healthyId},{$set:{responseDeadline:new Date(Date.now()-1000)}});
+  const missing=await BookingSlot.collection.findOne({bookingId:brokenId});
+  assert.ok(missing);
+  await BookingSlot.collection.deleteOne({_id:missing._id});
+  const first=await expireRequestedBookings(1);
+  assert.equal(first.failed,1);assert.equal(first.expired,0);assert.ok(first.nextCursor);
+  const second=await expireRequestedBookings(1,first.nextCursor);
+  assert.equal(second.expired,1);assert.equal(second.failed,0);
+  assert.equal((await Booking.findById(brokenId)).status,'requested');
+  assert.equal((await Booking.findById(healthyId)).status,'expired');
+  assert.equal(await BookingSlot.countDocuments({bookingId:healthyId}),0);
+  assert.equal(await NotificationOutbox.countDocuments({bookingId:brokenId}),1);
+  await BookingSlot.collection.insertOne(missing);
+  const retry=await expireRequestedBookings();
+  assert.equal(retry.expired,1);assert.equal(retry.failed,0);
+  assert.equal(await BookingSlot.countDocuments({bookingId:brokenId}),0);
+  console.log('PASS: Expiration failure isolation, cursor rotation, rollback and recovery');
   // Every committed transition has one event; retries and rejected actions have none.
   const bookings = await Booking.find().lean();
   for (const booking of bookings) {
