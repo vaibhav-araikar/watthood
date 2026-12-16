@@ -1,3 +1,6 @@
+import mongoose from "mongoose";
+import Booking from "../models/booking.model.js";
+import { protectAvailabilityUpdate } from "../utils/bookingAvailabilitySafety.js";
 import Charger from "../models/charger.model.js";
 import Host from "../models/host.model.js";
 import { getChargerReadiness } from "../utils/chargerReadiness.js";
@@ -514,7 +517,9 @@ export const updateChargerAvailability = async (userId, chargerId, data) => {
   }
 
   // Protect charger status and revision during availability changes
-  const updated = await Charger.findOneAndUpdate(
+  const updated = await mongoose.connection.transaction(async (session) => {
+    return protectAvailabilityUpdate({
+      update: () => Charger.findOneAndUpdate(
     {
       ...filter,
       ...activationFilter,
@@ -524,6 +529,7 @@ export const updateChargerAvailability = async (userId, chargerId, data) => {
       availabilityStatus: charger.availabilityStatus,
     },
     {
+      $inc: { __v: 1 },
       $set: {
         availabilityStatus: data.availabilityStatus,
 
@@ -533,17 +539,26 @@ export const updateChargerAvailability = async (userId, chargerId, data) => {
       },
     },
     {
+      session,
       returnDocument: "after",
       runValidators: true,
     },
-  ).lean();
+  ).lean(),
 
-  if (!updated) {
-    throw chargerError(
+      conflict: () => chargerError(
       "CHARGER_REVISION_CONFLICT",
       "Charger availability has changed. Refresh and try again.",
-    );
-  }
+    ),
+      hasReservations: () => Booking.exists({
+        chargerId: charger._id,
+        status: { $in: ["requested", "confirmed", "in_progress"] },
+      }).session(session),
+      reservationConflict: () => chargerError(
+        "CHARGER_BOOKING_CONFLICT",
+        "Resolve active reservations before changing charger availability.",
+      ),
+    });
+  });
 
   return formatCharger(updated);
 };

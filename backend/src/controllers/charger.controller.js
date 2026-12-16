@@ -47,6 +47,7 @@ const handleChargerError = (error, res, next) => {
     CHARGER_NOT_APPROVED: 409,
     CHARGER_LOCATION_NOT_VERIFIED: 409,
     CHARGER_OCCUPIED: 409,
+    CHARGER_BOOKING_CONFLICT: 409,
   };
 
   const status = statuses[error.code];

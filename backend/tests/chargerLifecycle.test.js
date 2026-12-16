@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import mongoose from "mongoose";
+import Booking from "../src/models/booking.model.js";
 import Charger from "../src/models/charger.model.js";
 import Host from "../src/models/host.model.js";
 
@@ -337,6 +339,12 @@ test("Enable availability for independently verified chargers", async (t) => {
   });
 
   mockCharger(t, charger);
+  const session = {};
+  t.mock.method(mongoose.connection, "transaction", async (run) => run(session));
+  t.mock.method(Booking, "exists", () => ({ session: async (value) => {
+    assert.equal(value, session);
+    return null;
+  }}));
 
   const database = t.mock.method(
     Charger,

@@ -1,3 +1,4 @@
+import {updateChargerAvailability} from '../src/services/charger.service.js';
 import NotificationOutbox from '../src/models/notificationOutbox.model.js';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -43,6 +44,36 @@ try {
   await Charger.updateOne({_id:charger},{$set:{status:'suspended'}});
   await assert.rejects(reserveBooking(contenders[1-win].auth,body(contenders[1-win],'booking_suspended_test',3)),e=>e.status===409);
   assert.equal(await Booking.countDocuments(),1);assert.equal(await BookingSlot.countDocuments(),2);
+  // Synthetic charger clones isolate the host availability race from earlier checks.
+  const base=await Charger.collection.findOne({_id:charger});
+  const fresh=async()=>{const id=oid();await Charger.collection.insertOne({...base,_id:id,status:'approved',availabilityStatus:'available',acceptScheduledBookings:true,updatedAt:new Date(),archivedAt:null});return id;};
+  const offline=async(id,status='offline')=>{const current=await Charger.findById(id).lean();return updateChargerAvailability(ownerId,id,{availabilityStatus:status,expectedUpdatedAt:current.updatedAt.toISOString()});};
+  const driverFixture=contenders[1-win];
+  const occupiedReservationCharger=await fresh();
+  const request=await reserveBooking(driverFixture.auth,{...body(driverFixture,'booking_availability_hold',3),chargerId:String(occupiedReservationCharger)});
+  const before=await Charger.findById(occupiedReservationCharger).lean();
+  for(const status of ['requested','confirmed','in_progress']) {
+    // Synthetic status changes exercise each blocking state without charging hardware.
+    await Booking.updateOne({_id:request.id},{$set:{status}});
+    await assert.rejects(offline(occupiedReservationCharger),e=>e.code==='CHARGER_BOOKING_CONFLICT');
+    await assert.rejects(offline(occupiedReservationCharger,'maintenance'),e=>e.code==='CHARGER_BOOKING_CONFLICT');
+    const after=await Charger.findById(occupiedReservationCharger).lean();
+    assert.equal(after.availabilityStatus,'available');assert.equal(after.acceptScheduledBookings,true);
+    assert.equal(+after.updatedAt,+before.updatedAt);assert.equal(after.__v,before.__v);
+    assert.equal(await BookingSlot.countDocuments({bookingId:request.id}),2);
+  }
+  const free=await fresh();await offline(free);assert.equal((await Charger.findById(free).lean()).availabilityStatus,'offline');
+  const race=await fresh();
+  const outcomes=await Promise.allSettled([reserveBooking(driverFixture.auth,{...body(driverFixture,'booking_availability_race',6),chargerId:String(race)}),offline(race)]);
+  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
+  const raceCharger=await Charger.findById(race).lean();
+  const raceBooking=await Booking.findOne({chargerId:race}).lean();
+  if(outcomes[0].status==='fulfilled') {
+    assert.equal(outcomes[1].reason.code,'CHARGER_BOOKING_CONFLICT');assert.equal(raceCharger.availabilityStatus,'available');assert.ok(raceBooking);assert.equal(await BookingSlot.countDocuments({bookingId:raceBooking._id}),2);
+  } else {
+    assert.equal(outcomes[0].reason.status,409);assert.equal(raceCharger.availabilityStatus,'offline');assert.equal(raceBooking,null);assert.equal(await BookingSlot.countDocuments({chargerId:race}),0);
+  }
+  console.log('PASS: Host availability conflicts, rollback, slot preservation and concurrent reservation protection');
   console.log('ALL BOOKING RESERVATION DATABASE CHECKS PASSED');
 } finally {
   try {if(mongoose.connection.readyState===1 && mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary booking database removed');}} finally {await mongoose.disconnect();}

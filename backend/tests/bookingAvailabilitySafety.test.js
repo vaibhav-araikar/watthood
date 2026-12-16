@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {protectAvailabilityUpdate} from '../src/utils/bookingAvailabilitySafety.js';
+const conflict=()=>Object.assign(new Error('Revision conflict'),{code:'CHARGER_REVISION_CONFLICT'});
+const reservationConflict=()=>Object.assign(new Error('Booking conflict'),{code:'CHARGER_BOOKING_CONFLICT'});
+const run=(overrides={})=>protectAvailabilityUpdate({update:async()=>({availabilityStatus:'offline'}),hasReservations:async()=>null,conflict,reservationConflict,...overrides});
+test('Write charger before checking reservations',async()=>{const order=[];const result=await run({update:async()=>{order.push('write');return {availabilityStatus:'offline'};},hasReservations:async()=>{order.push('check');return null;}});assert.deepEqual(order,['write','check']);assert.equal(result.availabilityStatus,'offline');});
+test('Reject stale charger revision before querying bookings',async()=>{await assert.rejects(run({update:async()=>null,hasReservations:async()=>assert.fail('Unexpected read')}),{code:'CHARGER_REVISION_CONFLICT'});});
+for(const status of ['requested','confirmed','in_progress']) test(`Reject availability update with ${status} reservation`,async()=>{await assert.rejects(run({hasReservations:async()=>({_id:'fixture',status})}),{code:'CHARGER_BOOKING_CONFLICT'});});
+test('Propagate database write failure',async()=>{const error=new Error('Write failure');await assert.rejects(run({update:async()=>{throw error;},hasReservations:async()=>assert.fail('Unexpected read')}),e=>e===error);});
+test('Propagate booking lookup failure to abort transaction',async()=>{const error=new Error('Read failure');await assert.rejects(run({hasReservations:async()=>{throw error;}}),e=>e===error);});
