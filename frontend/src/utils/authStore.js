@@ -799,3 +799,10 @@ export const notificationRequest = (operation, args, signal) => {
   if (!Object.hasOwn(notificationApi, operation)) throw new Error("Unsupported notification operation.");
   return runAuthenticatedRequest(token => notificationApi[operation](token, args, signal), true, signal);
 };
+
+// Charging requests retain the existing account and refresh isolation guard.
+import { chargingApi } from "../services/charging.service.js";
+export const chargingRequest = (operation, args, signal) => {
+  if (!Object.hasOwn(chargingApi, operation)) throw new Error("Unsupported charging operation.");
+  return runAuthenticatedRequest(token => chargingApi[operation](token, args, signal), true, signal);
+};

@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseDriverRecovery,evidenceMatches,kwh,money,chargingError} from '../src/utils/driverCharging.js';
+const b='a'.repeat(24),s='b'.repeat(24),r='c'.repeat(24);
+const fixture=()=>({role:'driver',booking:{id:b,revision:1,status:'confirmed'},session:{id:s,bookingId:b,status:'awaiting_authorization',revision:2},actions:['verify_initial'],pendingReading:{id:r,kind:'initial',readingWh:1450200}});
+test('Recover pending driver reading',()=>assert.equal(parseDriverRecovery(fixture(),b).pendingReading.id,r));
+test('Reject host and cross booking recovery',()=>{assert.throws(()=>parseDriverRecovery({...fixture(),role:'host'},b));assert.throws(()=>parseDriverRecovery(fixture(),s));});
+test('Reject mismatched session binding',()=>{const x=fixture();x.session.bookingId=r;assert.throws(()=>parseDriverRecovery(x,b));});
+test('Terminal states suppress mutations',()=>{const x=fixture();x.session.status='completed';assert.deepEqual(parseDriverRecovery(x,b).actions,[]);});
+test('Unknown actions and private fields excluded',()=>{const x=fixture();x.actions.push('start','submit_final');x.authorization={state:'active',token:'secret'};assert.deepEqual(parseDriverRecovery(x,b).actions,['verify_initial']);assert.equal(JSON.stringify(parseDriverRecovery(x,b)).includes('secret'),false);});
+test('Evidence requires exact reading and PNG digest',()=>{const e={readingWh:1450200,digest:'f'.repeat(64),blob:new Blob(['x'],{type:'image/png'})};assert.ok(evidenceMatches(e,fixture().pendingReading));assert.equal(evidenceMatches({...e,readingWh:0},fixture().pendingReading),false);assert.equal(evidenceMatches({...e,digest:'bad'},fixture().pendingReading),false);});
+test('Invalid meter reading rejected',()=>{const x=fixture();x.pendingReading.readingWh=-1;assert.throws(()=>parseDriverRecovery(x,b));});
+test('Integer display and safe errors',()=>{assert.equal(kwh(12650),'12.650 kWh');assert.equal(money(12650),'₹126.50');assert.equal(kwh(null),'—');assert.match(chargingError({response:{status:409}}),/Refresh/);});
