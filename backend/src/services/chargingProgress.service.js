@@ -12,14 +12,15 @@ import {sanitizeMeterImage,verifyStoredMeterImage} from '../utils/chargingMeterI
 import {calculateProgress,validateProgressReading,validateIntermediateHistory,validateIntermediateEvidence,MAX_INTERMEDIATE_READINGS} from '../utils/chargingProgress.js';
 const same=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
 const lock=async(M,filter,session)=>{const r=await M.updateOne(filter,{$inc:{__v:1}},{session,timestamps:false});if(r.modifiedCount!==1)throw bookingError(409,'Active session changed');};
-async function context(auth,id,revision,role,session){
+export async function loadOccupiedMeterContext(auth,id,revision,role,session,expectedStatus='in_progress'){
+  if(!['in_progress','awaiting_final_verification'].includes(expectedStatus))throw bookingError(409,'Unsupported meter state');
   if(auth?.scope!=='account'||!mongoose.isObjectIdOrHexString(auth.userId)||!mongoose.isObjectIdOrHexString(auth.sessionId))throw bookingError(401,'Account session required');
   if(!mongoose.isObjectIdOrHexString(id)||!Number.isSafeInteger(revision)||revision<0)throw bookingError(400,'Invalid request');
   const now=new Date(),charging=await ChargingSession.findById(id).session(session).lean();
   if(!charging)throw bookingError(404,'Session not found');
   const host=await Host.findById(charging.hostId).session(session).lean();
   if(!host||!((role!=='host'&&same(auth.userId,charging.driverId))||(role!=='driver'&&same(auth.userId,host.userId))))throw bookingError(404,'Session not found');
-  if(charging.status!=='in_progress'||charging.revision!==revision)throw bookingError(409,'Session changed');
+  if(charging.status!==expectedStatus||charging.revision!==revision)throw bookingError(409,'Session changed');
   const booking=await Booking.findById(charging.bookingId).session(session).lean();
   if(!booking||booking.status!=='in_progress'||['driverId','hostId','chargerId','vehicleId'].some(k=>!same(booking[k],charging[k]))||booking.pricePerKWhPaise!==charging.pricePerKWhPaise||booking.powerKW!==charging.powerKW)throw bookingError(409,'Booking changed');
   await lock(User,{_id:charging.driverId,accountStatus:'active',emailVerifiedAt:{$type:'date'}},session);
@@ -28,7 +29,7 @@ async function context(auth,id,revision,role,session){
   await lock(Booking,{_id:booking._id,status:'in_progress',revision:booking.revision},session);
   await lock(Host,{_id:host._id,status:'approved'},session);
   await lock(Charger,{_id:charging.chargerId,status:'approved',availabilityStatus:'occupied',archivedAt:null},session);
-  await lock(ChargingSession,{_id:id,status:'in_progress',revision},session);
+  await lock(ChargingSession,{_id:id,status:expectedStatus,revision},session);
   const initial=await MeterReading.findOne({_id:charging.initialReadingId,sessionId:id,chargerId:charging.chargerId,readingType:'initial',source:'manual',verificationStatus:'verified',verifiedBy:charging.driverId,submittedBy:host.userId}).session(session).lean();
   if(!initial)throw bookingError(409,'Verified baseline missing');
   const latest=await MeterReading.findOne({sessionId:id,chargerId:charging.chargerId,readingType:'intermediate',source:'manual',verificationStatus:'verified',verifiedBy:charging.driverId,submittedBy:host.userId}).sort({recordedAt:-1,_id:-1}).session(session).lean()||initial;
@@ -38,7 +39,7 @@ async function advance(id,revision,session){const r=await ChargingSession.update
 export async function submitIntermediateReading(auth,id,revision,readingWh,bytes){
   const prepared=await sanitizeMeterImage(bytes);
   return mongoose.connection.transaction(async session=>{
-    const {charging,initial,latest,now}=await context(auth,id,revision,'host',session);
+    const {charging,initial,latest,now}=await loadOccupiedMeterContext(auth,id,revision,'host',session);
     const rows=await MeterReading.find({sessionId:id,readingType:'intermediate'}).select('verificationStatus').limit(MAX_INTERMEDIATE_READINGS).session(session).lean();
     validateIntermediateHistory(rows);validateProgressReading({readingWh,previous:latest,startedAt:charging.startedAt,now,powerKW:charging.powerKW});
     validateProgressReading({readingWh,previous:initial,startedAt:charging.startedAt,now,powerKW:charging.powerKW});
@@ -48,7 +49,7 @@ export async function submitIntermediateReading(auth,id,revision,readingWh,bytes
   });
 }
 async function pending(auth,id,revision,readingId,session){
-  const c=await context(auth,id,revision,'driver',session);
+  const c=await loadOccupiedMeterContext(auth,id,revision,'driver',session);
   if(!mongoose.isObjectIdOrHexString(readingId))throw bookingError(400,'Invalid reading');
   const reading=await MeterReading.findOne({_id:readingId,sessionId:id,readingType:'intermediate',verificationStatus:'pending'}).session(session);
   if(!reading||!mongoose.isObjectIdOrHexString(reading.evidenceId))throw bookingError(404,'Reading not found');
@@ -70,6 +71,6 @@ export async function verifyIntermediateReading(auth,id,revision,readingId,diges
 }
 // Internal participant-only snapshot. No evidence or private account fields returned.
 export async function getChargingProgress(auth,id,revision){return mongoose.connection.transaction(async session=>{
-  const {charging,initial,latest,now}=await context(auth,id,revision,'either',session);
+  const {charging,initial,latest,now}=await loadOccupiedMeterContext(auth,id,revision,'either',session);
   return {id:String(charging._id),status:charging.status,revision,initialReadingWh:initial.readingWh,latestReadingWh:latest.readingWh,latestRecordedAt:latest.recordedAt,pricePerKWhPaise:charging.pricePerKWhPaise,powerKW:charging.powerKW,...calculateProgress(initial.readingWh,latest.readingWh,charging.startedAt,now,charging.pricePerKWhPaise)};
 });}

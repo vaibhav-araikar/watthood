@@ -1,0 +1,5 @@
+# Charging stop and final meter verification (244–245)
+
+Internal service only. Either authenticated participant can record application-level stop; physical disconnection is manual. Session changes to awaiting_final_verification with a server end timestamp; booking and charger remain occupied. Pending intermediate readings remain frozen for audit and are excluded from accounting. Final readings must be at least the latest verified reading and pass both baseline and incremental plausibility at the stop timestamp, not submission time. Host submits sanitized evidence; driver independently confirms digest or disputes. Three final submissions maximum; third rejection marks session disputed and retains occupancy. Verified final reading sets finalReadingId without settling money or releasing slots. Completion must explicitly account for frozen pending readings and validate the final reading before releasing occupancy. Public routes, retention, rate limits and dispute resolution are not included.
+
+Run npm test and dedicated temporary MongoDB verifier. Never use production credentials.

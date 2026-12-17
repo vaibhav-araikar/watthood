@@ -1,3 +1,4 @@
+import {stopCharging,submitFinalReading,getFinalEvidence,verifyFinalReading} from '../src/services/chargingFinalMeter.service.js';
 import {submitIntermediateReading,getIntermediateEvidence,verifyIntermediateReading,getChargingProgress} from '../src/services/chargingProgress.service.js';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -131,6 +132,35 @@ try {
   assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
   assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
   console.log('PASS: Concurrent intermediate submissions, evidence authorization and verified progress accounting');
+  const frozen=await submitIntermediateReading(owner,sessionId,accepted.revision,1450202,picture);
+  await assert.rejects(stopCharging(outsider,sessionId,frozen.revision),status(404));
+  const stops=await Promise.allSettled([stopCharging(owner,sessionId,frozen.revision),stopCharging(driver,sessionId,frozen.revision)]);
+  assert.equal(stops.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(stops.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
+  const stopped=stops.find(r=>r.status==='fulfilled').value;
+  assert.equal((await MeterReading.findById(frozen.readingId).lean()).verificationStatus,'pending');
+  await assert.rejects(verifyIntermediateReading(driver,sessionId,stopped.revision,frozen.readingId,frozen.digest,true),status(409));
+  await assert.rejects(submitFinalReading(owner,sessionId,stopped.revision,1450200,picture),status(409));
+  const firstFinal=await submitFinalReading(owner,sessionId,stopped.revision,1450201,picture);
+  await assert.rejects(submitFinalReading(owner,sessionId,firstFinal.revision,1450201,picture),status(409));
+  await assert.rejects(getFinalEvidence(outsider,sessionId,firstFinal.revision,firstFinal.readingId),status(404));
+  await assert.rejects(verifyFinalReading(owner,sessionId,firstFinal.revision,firstFinal.readingId,firstFinal.digest,true),status(404));
+  await assert.rejects(verifyFinalReading(driver,sessionId,firstFinal.revision,firstFinal.readingId,'0'.repeat(64),true),status(409));
+  const disputed=await verifyFinalReading(driver,sessionId,firstFinal.revision,firstFinal.readingId,firstFinal.digest,false);
+  assert.equal(disputed.status,'awaiting_final_verification');
+  const secondFinal=await submitFinalReading(owner,sessionId,disputed.revision,1450201,picture);
+  const finalImage=await getFinalEvidence(driver,sessionId,secondFinal.revision,secondFinal.readingId);
+  const confirmedFinal=await verifyFinalReading(driver,sessionId,secondFinal.revision,secondFinal.readingId,finalImage.digest,true);
+  const finalSession=await ChargingSession.findById(sessionId).lean();
+  assert.equal(finalSession.status,'awaiting_final_verification');
+  assert.equal(String(finalSession.finalReadingId),secondFinal.readingId);
+  assert.equal(+finalSession.endedAt,+stopped.endedAt);
+  assert.equal(finalSession.electricityCostPaise,null);
+  await assert.rejects(submitFinalReading(owner,sessionId,confirmedFinal.revision,1450201,picture),status(409));
+  assert.equal((await Booking.findById(booking).lean()).status,'in_progress');
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
+  assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
+  console.log('PASS: Concurrent stop, frozen intermediate reading, final evidence dispute and verification, retained occupancy');
 } finally {
   try {if(connected&&mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary charging database removed');}}
   finally {await mongoose.disconnect();}

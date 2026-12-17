@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateStopTime,validateFinalValue,validateFinalHistory,validateFinalEvidence} from '../src/utils/chargingFinalMeter.js';
+const start=new Date(0),end=new Date(3600000),later=new Date(7200000),initial={readingWh:1000,recordedAt:start},latest={readingWh:4000,recordedAt:new Date(1800000)},charging={startedAt:start,endedAt:end,powerKW:7.4,finalReadingId:null};
+test('Stop records a chronological end',()=>assert.doesNotThrow(()=>validateStopTime({...charging,endedAt:null},latest,end)));
+test('Reject repeated stop and reversed chronology',()=>{assert.throws(()=>validateStopTime(charging,latest,end));assert.throws(()=>validateStopTime({...charging,endedAt:null},latest,start));});
+test('Accept final reading at stop cutoff',()=>assert.doesNotThrow(()=>validateFinalValue(charging,initial,latest,7000,later)));
+test('Reject decreasing final reading',()=>assert.throws(()=>validateFinalValue(charging,initial,latest,3999,later)));
+test('Submission delay cannot inflate plausible consumption',()=>assert.throws(()=>validateFinalValue(charging,initial,latest,13000,later)));
+test('Reject invalid stop timestamp',()=>assert.throws(()=>validateFinalValue({...charging,endedAt:later},initial,latest,7000,end)));
+test('Final submissions bounded and cannot replace verified or pending',()=>{assert.doesNotThrow(()=>validateFinalHistory([{verificationStatus:'disputed'}],charging));for(const rows of [[{verificationStatus:'pending'}],[{verificationStatus:'verified'}],Array(3).fill({verificationStatus:'disputed'})])assert.throws(()=>validateFinalHistory(rows,charging));assert.throws(()=>validateFinalHistory([],{...charging,finalReadingId:'r'}));});
+test('Bind final evidence and timestamp to exact reading',()=>{const s={...charging,_id:'s',chargerId:'c'},r={sessionId:'s',chargerId:'c',submittedBy:'h',evidenceId:'e',readingType:'final',source:'manual',verificationStatus:'pending',recordedAt:later},e={_id:'e',sessionId:'s',chargerId:'c',submittedBy:'h'};assert.doesNotThrow(()=>validateFinalEvidence(e,r,s,'h'));assert.throws(()=>validateFinalEvidence({...e,sessionId:'x'},r,s,'h'));assert.throws(()=>validateFinalEvidence(e,{...r,recordedAt:start},s,'h'));});
