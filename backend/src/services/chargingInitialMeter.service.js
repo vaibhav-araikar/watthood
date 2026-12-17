@@ -7,7 +7,8 @@ import Host from '../models/host.model.js';
 import {bookingError} from '../utils/bookingReservation.js';
 import {SESSION_STATUS as S} from '../utils/chargingSession.js';
 import {loadAuthorizationContext} from './chargingAuthorization.service.js';
-import {prepareEvidence,requireConsumedAuthorization,validateInitialSubmission,validateEvidenceBinding} from '../utils/chargingMeterEvidence.js';
+import {sanitizeMeterImage,verifyStoredMeterImage} from '../utils/chargingMeterImage.js';
+import {requireConsumedAuthorization,validateInitialSubmission,validateEvidenceBinding} from '../utils/chargingMeterEvidence.js';
 async function context(auth,id,revision,role,session){
   const c=await loadAuthorizationContext(auth,id,revision,role,session);
   if(c.charging.status!==S.AWAITING_AUTHORIZATION) throw bookingError(409,'Meter verification not pending');
@@ -16,14 +17,15 @@ async function context(auth,id,revision,role,session){
   return c;
 }
 // Internal service only: upload routes, image decoding and safe presentation are not exposed.
+// Evidence is now decoded and sanitized internally; HTTP presentation is still not exposed.
 export async function submitInitialReading(auth,id,revision,readingWh,bytes){
-  const prepared=prepareEvidence(bytes);
+  const prepared=await sanitizeMeterImage(bytes);
   return mongoose.connection.transaction(async session=>{
     const {charging,now}=await context(auth,id,revision,'host',session);
     const previous=await MeterReading.find({sessionId:id,readingType:'initial'}).select('verificationStatus').limit(3).session(session).lean();
     validateInitialSubmission(readingWh,previous);
     const [evidence]=await MeterEvidence.create([{...prepared,sessionId:id,chargerId:charging.chargerId,submittedBy:auth.userId}],{session});
-    const [reading]=await MeterReading.create([{sessionId:id,chargerId:charging.chargerId,submittedBy:auth.userId,readingType:'initial',readingWh,evidenceId:String(evidence._id),recordedAt:new Date(now)}],{session});
+    const [reading]=await MeterReading.create([{sessionId:id,chargerId:charging.chargerId,submittedBy:auth.userId,readingType:'initial',readingWh,source:'manual',evidenceId:String(evidence._id),recordedAt:new Date(now)}],{session});
     return {readingId:String(reading._id),digest:evidence.digest,revision};
   });
 }
@@ -35,11 +37,11 @@ async function pendingReading(auth,id,revision,readingId,session){
   const evidence=await MeterEvidence.findById(reading.evidenceId).select('+bytes').session(session);
   const host=await Host.findById(charging.hostId).session(session).lean();
   validateEvidenceBinding(evidence,reading,charging,host?.userId);
-  const actual=prepareEvidence(evidence.bytes);
-  if(actual.digest!==evidence.digest||actual.mime!==evidence.mime) throw bookingError(409,'Evidence integrity check failed');
+  const actual=await verifyStoredMeterImage(evidence);
   return {reading,evidence,now,actual};
 }
 // Returns untrusted bytes to an internal caller only. A future presentation layer must safely decode them.
+// The current internal service returns only versioned, sanitized and integrity-checked PNG bytes.
 export async function getPendingInitialEvidence(auth,id,revision,readingId){
   return mongoose.connection.transaction(async session=>{
     const {reading,evidence,actual}=await pendingReading(auth,id,revision,readingId,session);

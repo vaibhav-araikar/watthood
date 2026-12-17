@@ -5,7 +5,7 @@ const schema=new mongoose.Schema({
   sessionId:ref('ChargingSession'),chargerId:ref('Charger'),submittedBy:ref('User'),
   readingType:{type:String,enum:['initial','intermediate','final'],required:true,immutable:true},
   readingWh:{type:Number,required:true,immutable:true,validate:validReadingWh},
-  source:{type:String,enum:['manual'],default:'manual',required:true,immutable:true},
+  source:{type:String,enum:['manual'],required:true,immutable:true},
   // Opaque evidence reference only. Upload, ownership and storage validation are future work.
   evidenceId:{type:String,required:true,immutable:true,match:/^[A-Za-z0-9_-]{16,128}$/},
   recordedAt:{type:Date,required:true,immutable:true,validate:validDate},
