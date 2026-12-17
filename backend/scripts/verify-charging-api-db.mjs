@@ -66,7 +66,11 @@ try {
   await call('POST',check,driver,403,{json:{revision:1},origin:false});
   await call('POST',check,driver,400,{json:{revision:1,unexpected:true}});
   await post(check,outsider,1,404);
+  const recover=auth=>call('GET','/charging-sessions/by-booking/'+booking,auth,200);
+  await call('GET','/charging-sessions/by-booking/'+booking,outsider,404);
+  assert.deepEqual((await recover(driver)).actions,['check_in']);
   const checked=await post(check,driver,1);
+  assert.equal((await recover(owner)).session.id,checked.id);
   assert.equal((await post(check,driver,1)).id,checked.id);
   const root='/charging-sessions/'+checked.id;
   const detail=auth=>call('GET',root,auth,200);
@@ -83,6 +87,7 @@ try {
   await upload('initial',issued.revision,1450200,415,picture,'application/octet-stream');
   await upload('initial',issued.revision,1450200,413,Buffer.alloc(2*1024*1024+1));
   const initial=await upload('initial',issued.revision,1450200);
+  const recovered=await recover(driver);assert.equal(recovered.pendingReading.id,initial.readingId);assert.ok(recovered.actions.includes('verify_initial'));assert.equal(JSON.stringify(recovered).includes(issued.token),false);assert.equal(Object.hasOwn(recovered.pendingReading,'evidenceId'),false);
   const evidencePath=(kind,r)=>root+'/readings/'+kind+'/'+r.readingId+'/evidence';
   const evidence=(kind,r,auth,expected=200)=>call('GET',evidencePath(kind,r),auth,expected,{headers:{'X-Session-Revision':String(r.revision)},binary:expected===200});
   const verify=(kind,r,auth,digest,accepted,expected=200)=>call('PATCH',root+'/readings/'+kind+'/'+r.readingId+'/verify',auth,expected,{json:{revision:r.revision,digest,accepted}});
@@ -108,6 +113,8 @@ try {
   const completed=await post(root+'/complete',owner,verified.revision);
   assert.equal(completed.energyConsumedWh,1);assert.equal(completed.electricityCostPaise,1);assert.equal(completed.platformFeePaise,null);
   assert.equal((await detail(driver)).status,'completed');
+  assert.deepEqual((await recover(driver)).actions,[]);
+  console.log('PASS: Booking session discovery, pending reading refresh recovery and terminal action suppression');
   assert.equal((await Booking.findById(booking).lean()).status,'completed');
   assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'available');
   assert.equal(await BookingSlot.countDocuments({bookingId:booking}),0);

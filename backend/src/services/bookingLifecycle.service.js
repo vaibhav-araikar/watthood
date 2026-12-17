@@ -1,3 +1,4 @@
+import {reconcileCancelledCharging} from './chargingRecovery.service.js';
 import { expirationFilter, processExpirationCandidates } from '../utils/expirationBatch.js';
 import { enqueueBookingNotification } from './bookingNotification.service.js';
 import mongoose from 'mongoose';
@@ -20,6 +21,7 @@ async function apply(b,plan,session){
   if(held.length!==slots.length||held.some(h=>!same(h.chargerId,b.chargerId)||!slots.some(s=>+s===+h.startsAt)))throw bookingError(409,'Reservation integrity requires review');
   const r=await Booking.updateOne({_id:b._id,status:b.status,revision:b.revision},{$set:{status:plan.status},$inc:{revision:1}},{session,runValidators:true});
   if(r.modifiedCount!==1)throw bookingError(409,'Booking changed');
+  if(plan.releaseSlots)await reconcileCancelledCharging(b,session);
   if(plan.releaseSlots){const deleted=await BookingSlot.deleteMany({bookingId:b._id},{session});if(deleted.deletedCount!==slots.length)throw bookingError(409,'Slot release conflict');}
   await enqueueBookingNotification(b, plan.status, b.revision+1, session);
   return {id:String(b._id),status:plan.status,revision:b.revision+1};

@@ -1,3 +1,4 @@
+import {reconcileCancelledCharging} from './chargingRecovery.service.js';
 import { enqueueBookingNotification } from './bookingNotification.service.js';
 import Booking from '../models/booking.model.js';
 import BookingSlot from '../models/bookingSlot.model.js';
@@ -20,6 +21,7 @@ export async function cancelBookingsForSuspension({driverId, hostId, chargerId, 
     const updated = await Booking.updateOne({_id:booking._id,status:booking.status,revision:booking.revision},
       {$set:{status:'cancelled',safetyCancelledBy:adminId},$inc:{revision:1}}, {session,runValidators:true});
     if (updated.modifiedCount!==1) throw new BookingSafetyConflict('Booking changed during suspension');
+    await reconcileCancelledCharging(booking,session);
     const deleted = await BookingSlot.deleteMany({bookingId:booking._id},{session});
     if (deleted.deletedCount!==count) throw new BookingSafetyConflict('Slot release conflict');
     await enqueueBookingNotification(booking, 'cancelled', booking.revision+1, session);

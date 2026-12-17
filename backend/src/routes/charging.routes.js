@@ -1,3 +1,4 @@
+import {getChargingRecovery} from '../services/chargingRecovery.service.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
@@ -27,6 +28,7 @@ const root='/charging-sessions/:sessionId';
 const sid=req=>id(req.params.sessionId);
 const rev=req=>revision(exact(req.body,['revision']).revision);
 router.post('/bookings/:bookingId/check-in',write,wrap(async(req,res)=>send(res,await checkInCharging(req.auth,id(req.params.bookingId),{revision:rev(req)}))));
+router.get('/charging-sessions/by-booking/:bookingId',read,wrap(async(req,res)=>send(res,await getChargingRecovery(req.auth,id(req.params.bookingId)))));
 router.get(root,read,wrap(async(req,res)=>{
  const host=req.user.role==='verified_host'?await Host.findOne({userId:req.auth.userId,status:'approved'}).select('_id').lean():null;
  const access=[{driverId:req.auth.userId}];if(host)access.push({hostId:host._id});
