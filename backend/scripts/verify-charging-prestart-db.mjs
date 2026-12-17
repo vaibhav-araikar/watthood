@@ -1,3 +1,4 @@
+import {completeCharging} from '../src/services/chargingCompletion.service.js';
 import {stopCharging,submitFinalReading,getFinalEvidence,verifyFinalReading} from '../src/services/chargingFinalMeter.service.js';
 import {submitIntermediateReading,getIntermediateEvidence,verifyIntermediateReading,getChargingProgress} from '../src/services/chargingProgress.service.js';
 import assert from 'node:assert/strict';
@@ -161,6 +162,28 @@ try {
   assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
   assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
   console.log('PASS: Concurrent stop, frozen intermediate reading, final evidence dispute and verification, retained occupancy');
+  await assert.rejects(completeCharging(outsider,sessionId,confirmedFinal.revision),status(404));
+  await assert.rejects(completeCharging(driver,sessionId,confirmedFinal.revision-1),status(409));
+  const completionSlot=await BookingSlot.findOne({bookingId:booking}).lean();
+  await BookingSlot.deleteOne({_id:completionSlot._id});
+  await assert.rejects(completeCharging(driver,sessionId,confirmedFinal.revision),status(409));
+  assert.equal((await ChargingSession.findById(sessionId).lean()).status,'awaiting_final_verification');
+  assert.equal((await Booking.findById(booking).lean()).status,'in_progress');
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
+  await BookingSlot.collection.insertOne(completionSlot);
+  const completions=await Promise.allSettled([completeCharging(driver,sessionId,confirmedFinal.revision),completeCharging(owner,sessionId,confirmedFinal.revision)]);
+  assert.equal(completions.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(completions.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
+  const result=completions.find(r=>r.status==='fulfilled').value;
+  assert.equal(result.energyConsumedWh,1);assert.equal(result.electricityCostPaise,1);assert.equal(result.platformFeePaise,null);
+  const completedSession=await ChargingSession.findById(sessionId).lean();
+  assert.equal(completedSession.status,'completed');assert.equal(completedSession.energyConsumedWh,1);assert.equal(completedSession.electricityCostPaise,1);assert.equal(completedSession.platformFeePaise,null);
+  assert.equal((await Booking.findById(booking).lean()).status,'completed');
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'available');
+  assert.equal(await BookingSlot.countDocuments({bookingId:booking}),0);
+  assert.equal((await MeterReading.findById(frozen.readingId).lean()).verificationStatus,'pending');
+  await assert.rejects(completeCharging(driver,sessionId,result.revision),status(409));
+  console.log('PASS: Final electricity subtotal, concurrent completion, missing-slot rollback and occupancy release');
 } finally {
   try {if(connected&&mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary charging database removed');}}
   finally {await mongoose.disconnect();}

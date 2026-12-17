@@ -1,0 +1,5 @@
+# Charging completion (246–247)
+
+Internal participant-only completion, using existing occupied-session locks. Requires verified initial and final readings and rechecks both sanitized evidence images, chronology, final plausibility and held slots. Integer Wh and deterministic half-up paise arithmetic use the booking price snapshot. No platform fee or payment is calculated. Session, booking, charger and reservation slots change atomically. Charger returns to available when approved, active host/account checks pass and scheduled bookings remain enabled; otherwise an already occupied eligible charger returns offline if scheduled bookings were disabled. Ineligible or inconsistent state fails closed for operations review. Frozen intermediate pending readings remain immutable audit records and are excluded from accounting. Disputed sessions cannot complete automatically. Public API, physical shutdown confirmation, dispute resolution, retention and payment remain outside scope.
+
+Run npm test and the existing dedicated temporary MongoDB verifier. Never use production credentials. Live service execution and forced post-write rollback are not verified by utility tests.
