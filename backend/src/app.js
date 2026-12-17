@@ -11,6 +11,7 @@ import vehicleRoutes from "./routes/vehicle.routes.js";
 import hostRoutes from "./routes/host.routes.js";
 import chargerRoutes from "./routes/charger.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
+import chargingRoutes from "./routes/charging.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import discoveryRoutes from "./routes/discovery.routes.js";
 import cookieParser from "cookie-parser";
@@ -74,6 +75,7 @@ if (process.env.NODE_ENV === "development") {
   app.use("/api/v1/chargers", chargerRoutes);
   app.use("/api/v1/discovery", discoveryRoutes);
   app.use("/api/v1/bookings", bookingRoutes);
+  app.use("/api/v1", (req, res, next) => { if (/^\/charging-sessions(?:\/|$)|^\/bookings\/[^/]+\/check-in$/.test(req.path)) return chargingRoutes(req,res,next); next(); });
   app.use("/api/v1/notifications", notificationRoutes);
 }
 

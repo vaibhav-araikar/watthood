@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chargingApiEnabled,id,revision,exact,headerInteger,hex64,decision,publicSession} from '../src/utils/chargingApi.js';
+const env={NODE_ENV:'development',BOOKING_API_TEST_ENABLED:'true',CHARGING_API_TEST_ENABLED:'true',CHARGING_AUTH_TEST_KEY:'a'.repeat(64)};
+test('Charging API requires dedicated database and explicit flags',()=>{assert.equal(chargingApiEnabled(env,'wh_test_charging'),true);for(const database of ['watthood_dev','test','production','wh_test_'])assert.equal(chargingApiEnabled(env,database),false);});
+test('Charging API cannot activate in production or without flags',()=>{for(const override of [{NODE_ENV:'production'},{BOOKING_API_TEST_ENABLED:'false'},{CHARGING_API_TEST_ENABLED:'false'},{CHARGING_AUTH_TEST_KEY:''}])assert.equal(chargingApiEnabled({...env,...override},'wh_test_charging'),false);});
+test('Require canonical object identifiers',()=>{assert.equal(id('a'.repeat(24)),'a'.repeat(24));for(const x of [null,'abc','g'.repeat(24),{}])assert.throws(()=>id(x));});
+test('Require safe nonnegative numeric revisions',()=>{assert.equal(revision(0),0);for(const x of [-1,1.5,'1',Number.MAX_SAFE_INTEGER,Infinity])assert.throws(()=>revision(x));});
+test('Reject noncanonical numeric header inputs',()=>{assert.equal(headerInteger('1450200'),1450200);for(const x of ['01','1e2','-1','1.0',' 1','9007199254740992',undefined])assert.throws(()=>headerInteger(x));});
+test('Reject extra or missing request fields',()=>{assert.deepEqual(exact({revision:1},['revision']),{revision:1});for(const b of [null,[],{}, {revision:1,driverId:'x'}])assert.throws(()=>exact(b,['revision']));});
+test('Validate verification digest and boolean decision',()=>{const digest='b'.repeat(64);assert.deepEqual(decision({revision:1,digest,accepted:false}),{revision:1,digest,accepted:false});assert.throws(()=>decision({revision:1,digest,accepted:'false'}));assert.throws(()=>hex64('x'.repeat(64)));});
+test('Session serializer excludes account identifiers and evidence secrets',()=>{const result=publicSession({_id:'s',bookingId:'b',status:'completed',revision:5,driverId:'d',hostId:'h',digest:'secret',bytes:Buffer.from('secret'),token:'secret',electricityCostPaise:100,platformFeePaise:null});assert.equal(result.id,'s');assert.equal(result.electricityCostPaise,100);assert.equal(result.platformFeePaise,null);for(const field of ['driverId','hostId','digest','bytes','token'])assert.equal(Object.hasOwn(result,field),false);});
