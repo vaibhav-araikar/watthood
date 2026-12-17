@@ -1,0 +1,7 @@
+# Step 248A.2a — Controlled charging HTTP verification
+
+Run `Verify.ps1` from this patch with the WattHood root. It runs the existing unit suite, existing charging database verifier, then the new HTTP verifier. Supply only a dedicated test MongoDB URI. Both database scripts use separate randomized wh_test_ databases and clean them in finally. The HTTP verifier imports the actual Express app, binds only to loopback on an ephemeral port, uses synthetic confirmed booking fixtures, and creates ephemeral signing and authorization keys in its child process. No .env changes or production activation.
+
+The HTTP checks cover mounting, disabled activation, authentication, trusted origin, participant isolation, session response allowlist, invalid request fields, wrong authorization and replay, unsupported and oversized image uploads, independent evidence retrieval/verification, start, intermediate verified accounting, stop, final reading and completion, slot release and authorization rate limiting. They supplement rather than replace the existing service concurrency tests. No new unit tests or runtime service changes in this subphase.
+
+Still pending: live execution of this script, pending reading and booking-to-session discovery for frontend refresh, cancellation reconciliation and suspension races, distributed limits, retention and full dispute resolution. No public deployment activation. Physical charging remains manual; electricity subtotal is not payment settlement.
