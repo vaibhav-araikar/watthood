@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planChallengeIssue,planChallengeVerification} from '../src/utils/chargingAuthorizationPolicy.js';
+const key=Buffer.alloc(32,7), context={sessionId:'a'.repeat(24),driverId:'b'.repeat(24),hostId:'c'.repeat(24),revision:1};
+const first=()=>planChallengeIssue(null,context,key,1000);
+test('First persistent issue binds revision and issue count',()=>{const p=first();assert.equal(p.record.issues,1);assert.equal(p.record.sessionRevision,1);assert.equal(p.record.digest.length,64);assert.ok(!JSON.stringify(p.record).includes(p.token));});
+test('Live challenge cannot be regenerated',()=>assert.throws(()=>planChallengeIssue(first().record,context,key,1001),{status:409}));
+test('Expired challenge can be regenerated',()=>{const p=first();const next=planChallengeIssue(p.record,{...context,revision:2},key,p.record.expiresAt);assert.equal(next.record.issues,2);assert.notEqual(next.token,p.token);});
+test('Exhausted challenge can be regenerated',()=>assert.equal(planChallengeIssue({...first().record,attempts:5},context,key,1001).record.issues,2));
+test('Lifetime issue cap enforced',()=>assert.throws(()=>planChallengeIssue({...first().record,issues:3},context,key,999999),{status:409}));
+test('Consumed challenge cannot be reissued',()=>assert.throws(()=>planChallengeIssue({...first().record,consumedAt:1001},context,key,999999),{status:409}));
+test('Stale session revision rejected',()=>{const p=first();assert.deepEqual(planChallengeVerification(p.record,{...context,revision:2},key,p.token,1001),{accepted:false,changed:false});});
+test('Failed attempt must be persisted',()=>{const p=first();const v=planChallengeVerification(p.record,context,key,'wrong',1001);assert.equal(v.accepted,false);assert.equal(v.changed,true);assert.equal(v.record.attempts,1);});
+test('Successful consumption prevents replay',()=>{const p=first();const v=planChallengeVerification(p.record,context,key,p.token,1001);assert.equal(v.accepted,true);assert.equal(v.record.consumedAt,1001);assert.equal(planChallengeVerification(v.record,context,key,p.token,1002).accepted,false);});

@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareEvidence,MAX_EVIDENCE_BYTES,requireConsumedAuthorization,validateInitialSubmission,validateEvidenceBinding} from '../src/utils/chargingMeterEvidence.js';
+const png=()=>Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+const binding=()=>({e:{_id:'e',sessionId:'s',chargerId:'c',submittedBy:'h'},r:{evidenceId:'e',sessionId:'s',chargerId:'c',submittedBy:'h',readingType:'initial',verificationStatus:'pending'},s:{_id:'s',chargerId:'c'}});
+test('Evidence signature screening and stable digest',()=>{const p=prepareEvidence(png());assert.equal(p.mime,'image/png');assert.match(p.digest,/^[a-f0-9]{64}$/);assert.equal(p.digest,prepareEvidence(png()).digest);});
+test('Evidence bytes copied without caller mutation',()=>{const b=png();const p=prepareEvidence(b);b[0]=0;assert.equal(p.bytes[0],137);});
+test('Reject malformed and oversized evidence',()=>{for(const b of [null,'png',Buffer.alloc(12),Buffer.alloc(MAX_EVIDENCE_BYTES+1),Buffer.alloc(2)])assert.throws(()=>prepareEvidence(b));});
+test('Accept JPEG signature envelope',()=>{const b=Buffer.from([255,216,255,0,0,0,0,0,0,0,255,217]);assert.equal(prepareEvidence(b).mime,'image/jpeg');});
+test('Require consumed authorization matching revision',()=>{const r={sessionRevision:2,consumedAt:100,expiresAt:200};assert.doesNotThrow(()=>requireConsumedAuthorization(r,2,150));for(const bad of [null,{...r,consumedAt:null},{...r,consumedAt:200},{...r,consumedAt:160},{...r,sessionRevision:1}])assert.throws(()=>requireConsumedAuthorization(bad,2,150));});
+test('Validate integer baseline and bounded replacement',()=>{assert.doesNotThrow(()=>validateInitialSubmission(0,[]));assert.doesNotThrow(()=>validateInitialSubmission(123,[{verificationStatus:'disputed'}]));for(const v of [-1,1.5,null,Number.MAX_SAFE_INTEGER+1])assert.throws(()=>validateInitialSubmission(v,[]));});
+test('Reject pending verified or excessive submissions',()=>{for(const prior of [[{verificationStatus:'pending'}],[{verificationStatus:'verified'}],Array(3).fill({verificationStatus:'disputed'})])assert.throws(()=>validateInitialSubmission(100,prior));});
+test('Validate host-owned evidence bound to pending session reading',()=>{const {e,r,s}=binding();assert.doesNotThrow(()=>validateEvidenceBinding(e,r,s,'h'));});
+test('Reject cross-session charger owner and evidence substitutions',()=>{const {e,r,s}=binding();for(const bad of [{...e,_id:'x'},{...e,sessionId:'x'},{...e,chargerId:'x'},{...e,submittedBy:'x'}])assert.throws(()=>validateEvidenceBinding(bad,r,s,'h'));assert.throws(()=>validateEvidenceBinding(e,{...r,verificationStatus:'verified'},s,'h'));assert.throws(()=>validateEvidenceBinding(e,r,s,'driver'));});
