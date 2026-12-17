@@ -1,0 +1,5 @@
+# Transactional charging start (240–241)
+
+Internal host-only service records a manual charging session. It does not energize hardware. The driver has previously confirmed the initial reading. Start requires the current session revision, an eligible confirmed booking, consumed authorization bound to the preceding revision, independently verified baseline, valid sanitized evidence, exact reserved slots and verified database indexes. Existing eligibility write locks coordinate with booking and charger operations. Booking, session and charger availability are changed in one transaction; slots are retained. Existing occupied/in-progress protections remain in effect.
+
+The controlled prestart verifier now uses aligned booking slots and tests unauthorized/stale start, missing slot rejection and concurrent starts. Production routes remain disabled. Completion/release, prestart cancellation reconciliation, exhaustive cross-service race tests, upload request limits and retention remain pending. A manual app state is not proof of physical charging.

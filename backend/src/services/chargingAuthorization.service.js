@@ -15,7 +15,7 @@ const lock=async(Model,filter,session)=>{
   const result=await Model.updateOne(filter,{$inc:{__v:1}},{session,timestamps:false});
   if(result.modifiedCount!==1) throw bookingError(409,'Charging authorization eligibility changed');
 };
-async function loadContext(auth,id,revision,role,session){
+async function loadContext(auth,id,revision,role,session,allowedStatuses=[S.CHECKED_IN,S.AWAITING_AUTHORIZATION]){
   if(!auth || auth.scope!=='account' || !mongoose.isObjectIdOrHexString(auth.userId)||!mongoose.isObjectIdOrHexString(auth.sessionId)) throw bookingError(401,'Account session required');
   if(!mongoose.isObjectIdOrHexString(id)||!Number.isSafeInteger(revision)||revision<0) throw bookingError(400,'Invalid authorization request');
   const now=new Date();
@@ -23,7 +23,7 @@ async function loadContext(auth,id,revision,role,session){
   if(!charging) throw bookingError(404,'Charging session not found');
   const host=await Host.findById(charging.hostId).session(session).lean();
   if(!host || !same(auth.userId,role==='driver'?charging.driverId:host.userId)) throw bookingError(404,'Charging session not found');
-  if(charging.revision!==revision || ![S.CHECKED_IN,S.AWAITING_AUTHORIZATION].includes(charging.status)) throw bookingError(409,'Charging session changed');
+  if(charging.revision!==revision || !allowedStatuses.includes(charging.status)) throw bookingError(409,'Charging session changed');
   const booking=await Booking.findById(charging.bookingId).session(session).lean();
   const owner=await User.findById(host.userId).session(session).lean();
   const driver=await User.findById(charging.driverId).session(session).lean();
@@ -38,7 +38,7 @@ async function loadContext(auth,id,revision,role,session){
   await lock(Charger,{_id:charger._id,status:'approved',availabilityStatus:'available',acceptScheduledBookings:true,archivedAt:null},session);
   await lock(Vehicle,{_id:vehicle._id,userId:driver._id,archivedAt:null},session);
   await lock(ChargingSession,{_id:charging._id,revision,status:charging.status},session);
-  return {charging,context:{sessionId:String(charging._id),driverId:String(charging.driverId),hostId:String(charging.hostId),revision},now:+now};
+  return {charging,booking,host,charger,context:{sessionId:String(charging._id),driverId:String(charging.driverId),hostId:String(charging.hostId),revision},now:+now};
 }
 // Internal only. Caller supplies server-held HMAC key, never request-controlled input.
 export async function issueAuthorization(auth,id,revision,key){

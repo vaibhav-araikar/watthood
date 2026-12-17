@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
 import sharp from 'sharp';
+import BookingSlot from '../src/models/bookingSlot.model.js';
+import {bookingSlots,SLOT_MS} from '../src/utils/booking.js';
+import {startCharging} from '../src/services/chargingStart.service.js';
 import Booking from '../src/models/booking.model.js';
 import User from '../src/models/user.model.js';
 import Host from '../src/models/host.model.js';
@@ -26,7 +29,7 @@ let connected=false;
 try {
   await mongoose.connect(process.env.WATTHOOD_TEST_MONGO_URI,{dbName,serverSelectionTimeoutMS:10000});
   assert.equal(mongoose.connection.name,dbName);connected=true;
-  for(const M of [User,Host,Charger,Vehicle,AuthSession,Booking,ChargingSession,ChargingAuthorization,MeterReading,MeterEvidence]) await M.createIndexes();
+  for(const M of [User,Host,Charger,Vehicle,AuthSession,Booking,BookingSlot,ChargingSession,ChargingAuthorization,MeterReading,MeterEvidence]) await M.createIndexes();
   const now=new Date(), host=oid(), charger=oid();
   async function makeAccount(role,n){
     const userId=oid(),sessionId=oid();
@@ -38,8 +41,10 @@ try {
   await Host.collection.insertOne({_id:host,userId:new mongoose.Types.ObjectId(owner.userId),status:'approved',__v:0});
   await Charger.collection.insertOne({_id:charger,hostId:host,status:'approved',archivedAt:null,availabilityStatus:'available',acceptScheduledBookings:true,locationVerified:true,locationVerifiedAt:now,locationConfirmedAt:now,confirmsSafeAccess:true,location:{type:'Point',coordinates:[79,21]},connectorTypes:['type2'],powerKW:7.4,pricePerKWhPaise:1000,__v:0});
   const vehicle=oid(),booking=oid();
+  const start=new Date(Math.floor(+now/SLOT_MS)*SLOT_MS),end=new Date(+start+2*SLOT_MS);
   await Vehicle.collection.insertOne({_id:vehicle,userId:new mongoose.Types.ObjectId(driver.userId),archivedAt:null,connectorTypes:['type2'],__v:0});
-  await Booking.collection.insertOne({_id:booking,driverId:new mongoose.Types.ObjectId(driver.userId),hostId:host,chargerId:charger,vehicleId:vehicle,connector:'type2',status:'confirmed',startsAt:new Date(+now-60000),endsAt:new Date(+now+1800000),responseDeadline:new Date(+now-120000),pricePerKWhPaise:1000,powerKW:7.4,revision:1,idempotencyKey:'fixture_charging_booking',__v:0});
+  await Booking.collection.insertOne({_id:booking,driverId:new mongoose.Types.ObjectId(driver.userId),hostId:host,chargerId:charger,vehicleId:vehicle,connector:'type2',status:'confirmed',startsAt:start,endsAt:end,responseDeadline:new Date(+start-60000),pricePerKWhPaise:1000,powerKW:7.4,revision:1,idempotencyKey:'fixture_charging_booking',__v:0});
+  await BookingSlot.insertMany(bookingSlots(start,end).map(startsAt=>({bookingId:booking,chargerId:charger,startsAt})));
   await assert.rejects(checkInCharging(outsider,id(booking),{revision:1}),status(404));
   const results=await Promise.all([checkInCharging(driver,id(booking),{revision:1}),checkInCharging(driver,id(booking),{revision:1})]);
   assert.equal(results[0].id,results[1].id);assert.equal(await ChargingSession.countDocuments(),1);assert.equal(results.filter(r=>r.replayed).length,1);
@@ -85,6 +90,24 @@ try {
   await assert.rejects(verifyInitialReading(driver,sessionId,rev,reading.readingId,reading.digest,true),status(409));
   console.log('PASS: Sanitized evidence privacy, independent verification, duplicate rejection and verified reading index');
   console.log('ALL CHARGING PRESTART DATABASE CHECKS PASSED');
+  const readyRevision=verified.revision;
+  await assert.rejects(startCharging(driver,sessionId,readyRevision),status(404));
+  await assert.rejects(startCharging(owner,sessionId,readyRevision-1),status(409));
+  const missing=await BookingSlot.findOne({bookingId:booking}).lean();
+  await BookingSlot.deleteOne({_id:missing._id});
+  await assert.rejects(startCharging(owner,sessionId,readyRevision),status(409));
+  assert.equal((await ChargingSession.findById(sessionId).lean()).status,'ready_to_start');
+  assert.equal((await Booking.findById(booking).lean()).status,'confirmed');
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'available');
+  await BookingSlot.collection.insertOne(missing);
+  const starts=await Promise.allSettled([startCharging(owner,sessionId,readyRevision),startCharging(owner,sessionId,readyRevision)]);
+  assert.equal(starts.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(starts.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
+  assert.equal((await ChargingSession.findById(sessionId).lean()).status,'in_progress');
+  assert.equal((await Booking.findById(booking).lean()).status,'in_progress');
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
+  assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
+  console.log('PASS: Transactional charging start, missing-slot rollback, host authorization and concurrent start protection');
 } finally {
   try {if(connected&&mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary charging database removed');}}
   finally {await mongoose.disconnect();}
