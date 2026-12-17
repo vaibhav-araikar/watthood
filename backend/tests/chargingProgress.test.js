@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {calculateProgress,validateProgressReading,validateIntermediateHistory,validateIntermediateEvidence} from '../src/utils/chargingProgress.js';
+const startedAt=new Date(0),now=new Date(3600000),previous={readingWh:1000,recordedAt:startedAt};
+const input={readingWh:8000,previous,startedAt,now,powerKW:7.4};
+test('Verified progress uses integer units',()=>assert.deepEqual(calculateProgress(1000,8000,startedAt,now,1000),{energyWh:7000,electricityCostPaise:7000,durationSeconds:3600}));
+test('Round cost half up in paise',()=>assert.equal(calculateProgress(0,1,startedAt,now,500).electricityCostPaise,1));
+test('Reject invalid progress and overflow',()=>{for(const v of [-1,1.5,NaN])assert.throws(()=>calculateProgress(0,v,startedAt,now,1000));assert.throws(()=>calculateProgress(0,Number.MAX_SAFE_INTEGER,startedAt,now,10000));});
+test('Accept plausible monotonic reading',()=>assert.doesNotThrow(()=>validateProgressReading(input)));
+test('Reject decreasing reading',()=>assert.throws(()=>validateProgressReading({...input,readingWh:999})));
+test('Reject implausible reading',()=>assert.throws(()=>validateProgressReading({...input,readingWh:100000})));
+test('Reject reversed chronology',()=>assert.throws(()=>validateProgressReading({...input,now:new Date(-1)})));
+test('Limit intermediate submissions and pending records',()=>{assert.doesNotThrow(()=>validateIntermediateHistory([{verificationStatus:'disputed'}]));assert.throws(()=>validateIntermediateHistory([{verificationStatus:'pending'}]));assert.throws(()=>validateIntermediateHistory(Array(24).fill({verificationStatus:'verified'})));});
+test('Bind evidence to exact session charger and host',()=>{const s={_id:'s',chargerId:'c'},r={sessionId:'s',chargerId:'c',submittedBy:'h',evidenceId:'e',readingType:'intermediate',source:'manual',verificationStatus:'pending'},e={_id:'e',sessionId:'s',chargerId:'c',submittedBy:'h'};assert.doesNotThrow(()=>validateIntermediateEvidence(e,r,s,'h'));assert.throws(()=>validateIntermediateEvidence({...e,sessionId:'x'},r,s,'h'));});

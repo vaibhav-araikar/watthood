@@ -1,3 +1,4 @@
+import {submitIntermediateReading,getIntermediateEvidence,verifyIntermediateReading,getChargingProgress} from '../src/services/chargingProgress.service.js';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
@@ -108,6 +109,28 @@ try {
   assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
   assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
   console.log('PASS: Transactional charging start, missing-slot rollback, host authorization and concurrent start protection');
+  const activeRevision=starts.find(r=>r.status==='fulfilled').value.revision;
+  const before=await getChargingProgress(driver,sessionId,activeRevision);
+  assert.equal(before.energyWh,0);
+  await assert.rejects(getChargingProgress(outsider,sessionId,activeRevision),status(404));
+  await assert.rejects(submitIntermediateReading(owner,sessionId,activeRevision,1450199,picture),status(409));
+  const submitted=await Promise.allSettled([submitIntermediateReading(owner,sessionId,activeRevision,1450201,picture),submitIntermediateReading(owner,sessionId,activeRevision,1450201,picture)]);
+  assert.equal(submitted.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(submitted.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
+  const pendingProgress=submitted.find(r=>r.status==='fulfilled').value;
+  assert.equal((await getChargingProgress(driver,sessionId,pendingProgress.revision)).energyWh,0);
+  await assert.rejects(getIntermediateEvidence(outsider,sessionId,pendingProgress.revision,pendingProgress.readingId),status(404));
+  const image=await getIntermediateEvidence(driver,sessionId,pendingProgress.revision,pendingProgress.readingId);
+  assert.equal(image.digest,pendingProgress.digest);
+  await assert.rejects(verifyIntermediateReading(owner,sessionId,pendingProgress.revision,pendingProgress.readingId,image.digest,true),status(404));
+  await assert.rejects(verifyIntermediateReading(driver,sessionId,pendingProgress.revision,pendingProgress.readingId,'0'.repeat(64),true),status(409));
+  const accepted=await verifyIntermediateReading(driver,sessionId,pendingProgress.revision,pendingProgress.readingId,image.digest,true);
+  const progress=await getChargingProgress(owner,sessionId,accepted.revision);
+  assert.equal(progress.energyWh,1);assert.equal(progress.electricityCostPaise,1);
+  assert.equal((await ChargingSession.findById(sessionId).lean()).electricityCostPaise,null);
+  assert.equal((await Charger.findById(charger).lean()).availabilityStatus,'occupied');
+  assert.equal(await BookingSlot.countDocuments({bookingId:booking}),2);
+  console.log('PASS: Concurrent intermediate submissions, evidence authorization and verified progress accounting');
 } finally {
   try {if(connected&&mongoose.connection.name===dbName){await mongoose.connection.dropDatabase();console.log('PASS: Temporary charging database removed');}}
   finally {await mongoose.disconnect();}
