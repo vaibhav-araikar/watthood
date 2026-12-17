@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {issueChargingChallenge,evaluateChargingChallenge} from '../src/utils/chargingAuthorization.js';
+const key=Buffer.alloc(32,1), context={sessionId:'a'.repeat(24),driverId:'b'.repeat(24),hostId:'c'.repeat(24),revision:1}, now=1000000;
+const issue=()=>issueChargingChallenge(context,key,now);
+const evaluate=(r,t,c=context,k=key,n=now)=>evaluateChargingChallenge(r,c,k,t,n);
+test('Challenge uses high entropy and does not persist plaintext',()=>{const a=issue(),b=issue();assert.match(a.token,/^[a-f0-9]{64}$/);assert.notEqual(a.token,b.token);assert.ok(!JSON.stringify(a.record).includes(a.token));});
+test('Valid challenge proposes consumption and rejects replay',()=>{const a=issue(),v=evaluate(a.record,a.token);assert.equal(v.accepted,true);assert.equal(v.record.consumedAt,now);assert.equal(evaluate(v.record,a.token).accepted,false);assert.equal(a.record.consumedAt,null);});
+test('Challenge expires at boundary',()=>{const a=issue();assert.equal(evaluate(a.record,a.token,context,key,a.record.expiresAt).accepted,false);});
+test('Wrong challenge increments attempts and locks after five',()=>{const a=issue();let r=a.record;for(let i=0;i<5;i++){const v=evaluate(r,'0'.repeat(64));assert.equal(v.accepted,false);r=v.record;}assert.equal(evaluate(r,a.token).changed,false);});
+test('Challenge bound to session, participants and revision',()=>{const a=issue();for(const [k,v] of Object.entries({sessionId:'d'.repeat(24),driverId:'d'.repeat(24),hostId:'d'.repeat(24),revision:2}))assert.equal(evaluate(a.record,a.token,{...context,[k]:v}).accepted,false);});
+test('Wrong key rejected',()=>{const a=issue();assert.equal(evaluate(a.record,a.token,context,Buffer.alloc(32,2)).accepted,false);});
+test('Invalid context and key rejected',()=>{assert.throws(()=>issueChargingChallenge({...context,revision:-1},key,now));assert.throws(()=>issueChargingChallenge(context,Buffer.alloc(8),now));});
+test('Malformed record fails closed',()=>assert.deepEqual(evaluate({},'abc'),{accepted:false,changed:false}));

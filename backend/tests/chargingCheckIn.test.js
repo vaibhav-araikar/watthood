@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCheckIn,planCheckIn} from '../src/utils/chargingCheckIn.js';
+const ids=Array.from({length:6},(_,i)=>String(i+1).repeat(24));
+const [bookingId,driverId,hostId,ownerId,chargerId,vehicleId]=ids;
+const now=new Date('2026-12-17T10:00:00Z');
+const context=()=>({now,booking:{_id:bookingId,driverId,hostId,chargerId,vehicleId,revision:2,status:'confirmed',startsAt:now,endsAt:new Date(+now+1800000),pricePerKWhPaise:1000,powerKW:7.4,connector:'type2'},driver:{_id:driverId,role:'driver',accountStatus:'active',emailVerifiedAt:now},owner:{_id:ownerId,role:'verified_host',accountStatus:'active',emailVerifiedAt:now},host:{_id:hostId,userId:ownerId,status:'approved'},charger:{_id:chargerId,hostId,status:'approved',archivedAt:null,availabilityStatus:'available',acceptScheduledBookings:true,locationVerified:true,locationVerifiedAt:now,locationConfirmedAt:now,confirmsSafeAccess:true,location:{type:'Point',coordinates:[79,21]},connectorTypes:['type2']},vehicle:{_id:vehicleId,userId:driverId,archivedAt:null,connectorTypes:['type2']}});
+const input={bookingId,revision:2};
+test('Check-in input allowlist',()=>{assert.deepEqual(parseCheckIn(bookingId,{revision:2}),input);assert.throws(()=>parseCheckIn(bookingId,{revision:2,status:'confirmed'}));assert.throws(()=>parseCheckIn(bookingId,{revision:-1}));});
+test('Check-in copies immutable booking snapshot',()=>{const p=planCheckIn(context(),input,driverId);assert.equal(p.document.status,'checked_in');assert.equal(p.document.pricePerKWhPaise,1000);assert.equal(p.document.checkedInAt,now);});
+test('Check-in rejects nonowner',()=>assert.throws(()=>planCheckIn(context(),input,ownerId),{status:404}));
+test('Check-in rejects stale revision',()=>assert.throws(()=>planCheckIn(context(),{...input,revision:1},driverId),{status:409}));
+test('Check-in rejects cancelled booking',()=>{const c=context();c.booking.status='cancelled';assert.throws(()=>planCheckIn(c,input,driverId),{status:409});});
+test('Check-in rejects elapsed window',()=>{const c=context();c.now=c.booking.endsAt;assert.throws(()=>planCheckIn(c,input,driverId),{status:409});});
+test('Check-in rejects offline charger',()=>{const c=context();c.charger.availabilityStatus='offline';assert.throws(()=>planCheckIn(c,input,driverId),{status:409});});
+test('Check-in replay validates existing association and status',()=>{const c=context(),p=planCheckIn(c,input,driverId);assert.deepEqual(planCheckIn(c,input,driverId,p.document),{replayed:true});assert.throws(()=>planCheckIn(c,input,driverId,{...p.document,status:'cancelled'}));assert.throws(()=>planCheckIn(c,input,driverId,{...p.document,hostId:ownerId}));});

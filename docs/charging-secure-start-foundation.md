@@ -1,0 +1,9 @@
+# Charging secure start — Batch 2A (steps 236–237, partial)
+
+The internal check-in service records a self-reported arrival only during a confirmed reservation. It requires an authenticated, active driver session, current booking revision, current host/charger/vehicle eligibility and a unique booking index on chargingSessions. It serializes eligibility checks against writes to the same documents. Replays return the existing checked-in session only while still eligible. It does not change the booking status, claim physical presence, energize hardware, or acquire an occupied charging state.
+
+The authorization utility creates a 256-bit random token intended for QR/copy exchange. A separately managed server secret of at least 32 bytes keys the HMAC, binding the token to session, participants, revision and expiry. Expiry is five minutes; at most five verification attempts. The returned decision must be committed atomically by a future service, including failed attempts. Never log the token or expose its digest. This utility alone does not enforce single-use, persistent attempts, issuance throttling, host authentication or authorization. No token route is provided.
+
+Before exposing any charging API: verify live unique/partial indexes and transaction races, persist challenge state with atomic attempt/consume operations, authenticate the host, implement reissue limits, bind verified meter evidence, revalidate booking/session revisions at start, reconcile pre-start sessions after cancellation/expiry/suspension, coordinate occupancy and reservation locks, and implement a controlled activation gate. No production API is activated. No actual charging operation is implemented.
+
+Verification: run the backend test suite; the 16 new utility tests are covered. The internal service needs live MongoDB transaction tests in a later batch. Never use production data for integration testing.
