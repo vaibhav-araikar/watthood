@@ -12,6 +12,9 @@ export const chargingApi={
  progress:async(t,a,s)=>data(await api.get(`${root(a.sessionId)}/progress`,config(t,s,{'X-Session-Revision':String(a.revision)}))),
  evidence:async(t,a,s)=>{const r=await api.get(`${reading(a)}/evidence`,{...config(t,s,{'X-Session-Revision':String(a.revision)}),responseType:'blob'});return {blob:r.data,digest:r.headers['x-evidence-digest'],readingWh:Number(r.headers['x-reading-wh'])};},
  verify:async(t,a,s)=>data(await api.patch(`${reading(a)}/verify`,{revision:a.revision,digest:a.digest,accepted:a.accepted},config(t,s))),
+ verifyAuthorization:async(t,a,s)=>data(await api.post(`${root(a.sessionId)}/authorization/verify`,{revision:a.revision,token:a.token},config(t,s))),
+ start:async(t,a,s)=>data(await api.post(`${root(a.sessionId)}/start`,{revision:a.revision},config(t,s))),
+ submitReading:async(t,a,s)=>{if(!kinds.includes(a.kind))throw Error('Invalid reading kind');return data(await api.post(`${root(a.sessionId)}/readings/${a.kind}`,a.file,config(t,s,{'Content-Type':a.file.type,'X-Session-Revision':String(a.revision),'X-Reading-Wh':String(a.readingWh)})));},
  stop:async(t,a,s)=>data(await api.post(`${root(a.sessionId)}/stop`,{revision:a.revision},config(t,s))),
  complete:async(t,a,s)=>data(await api.post(`${root(a.sessionId)}/complete`,{revision:a.revision},config(t,s))),
 };

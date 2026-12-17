@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseHostRecovery,meterWh,validMeterFile,validHostToken,uploadKind} from '../src/utils/hostCharging.js';
+const b='a'.repeat(24),s='b'.repeat(24),r='c'.repeat(24);
+const fixture=()=>({role:'host',booking:{id:b,revision:1,status:'confirmed'},session:{id:s,bookingId:b,status:'awaiting_authorization',revision:2},actions:['submit_initial'],pendingReading:null,authorization:{state:'consumed'}});
+test('Host recovery only allows matching host and booking',()=>{assert.equal(uploadKind(parseHostRecovery(fixture(),b)),'initial');assert.throws(()=>parseHostRecovery({...fixture(),role:'driver'},b));assert.throws(()=>parseHostRecovery(fixture(),s));});
+test('Host recovery strips unauthorized and incompatible actions',()=>{const x=fixture();x.actions.push('verify_initial','issue_authorization','start','complete');assert.deepEqual(parseHostRecovery(x,b).actions,['submit_initial']);});
+test('Host recovery suppresses submission during pending verification',()=>{const x=fixture();x.pendingReading={id:r,kind:'initial',readingWh:123};assert.equal(uploadKind(parseHostRecovery(x,b)),null);});
+test('Host terminal states suppress mutations',()=>{for(const status of ['completed','cancelled','disputed']){const x=fixture();x.session.status=status;assert.deepEqual(parseHostRecovery(x,b).actions,[]);}});
+test('Authorization hints must match active or consumed state',()=>{const x=fixture();x.actions.push('verify_authorization');x.authorization.state='active';assert.deepEqual(parseHostRecovery(x,b).actions,['verify_authorization']);});
+test('Exact decimal kWh to integer Wh',()=>{assert.equal(meterWh('1450.200'),1450200);assert.equal(meterWh('0.001'),1);assert.equal(meterWh('1.01'),1010);});
+test('Reject invalid or overflowing meter values',()=>{for(const x of ['','-1','1e3','1.0001','Infinity','9999999999999',1])assert.throws(()=>meterWh(x));});
+test('Validate supported meter files and token shape',()=>{assert.equal(validMeterFile({type:'image/png',size:2097152}),true);for(const f of [null,{type:'image/gif',size:1},{type:'image/jpeg',size:0},{type:'image/jpeg',size:2097153}])assert.equal(validMeterFile(f),false);assert.equal(validHostToken('a'.repeat(64)),true);assert.equal(validHostToken('123456'),false);});
