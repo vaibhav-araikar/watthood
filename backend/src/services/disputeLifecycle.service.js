@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { evidenceModels } from '../models/disputeEvidence.model.js';
+import { evidenceOperations, requireReviewedResponses } from './disputeEvidence.service.js';
 import { Dispute, DisputeEvent } from '../models/dispute.model.js';
 import { DisputeStep, DisputeInspection } from '../models/disputeLifecycle.model.js';
 import { hasAdminPermission } from '../utils/adminSecurity.js';
@@ -14,8 +16,8 @@ function enabled(db) {
     /^wh_test_disputes_[a-f0-9]{20}$/.test(db.databaseName);
 }
 
-async function requireIndexes() {
-  for (const model of [Dispute, DisputeEvent, DisputeStep, DisputeInspection]) {
+async function requireIndexes(extra) {
+  for (const model of [Dispute, DisputeEvent, DisputeStep, DisputeInspection, ...extra]) {
     const indexes = await model.collection.indexes();
     for (const [fields, options] of model.schema.indexes()) {
       if (!indexes.some(index => Boolean(index.unique) === Boolean(options.unique) && !index.sparse &&
@@ -42,13 +44,14 @@ async function grant(context, adminId) {
 async function withCase(auth, id, mode, work) {
   const connection = mongoose.connection, db = connection.db;
   if (!enabled(db)) deny(503);
-  const reporter = mode === 'reporter';
+  const reporter = mode === 'reporter' || mode === 'participant';
+  const evidence = mode === 'participant' || mode === 'evidence';
   const who = reporter ? auth?.userId : auth?.admin?.id;
   if ((reporter && auth?.scope !== 'account') || !validCaseId(who) || !validCaseId(auth?.sessionId)) deny(401);
   if (!validCaseId(id)) deny(400);
   const actorId = oid(who), loginId = oid(auth.sessionId), caseId = oid(id);
   try {
-    await requireIndexes();
+    await requireIndexes(evidence ? evidenceModels : []);
     return await connection.transaction(async tx => {
       if (!enabled(db)) deny(503);
       const lock = async (collection, filter, status = 401) => {
@@ -61,15 +64,15 @@ async function withCase(auth, id, mode, work) {
       if (reporter) {
         await lock('authSessions', { ...login, userId: actorId });
         await lock('users', { _id: actorId, accountStatus: 'active', emailVerifiedAt: { $type: 'date' } });
-        filter.reporterId = actorId;
+        if (mode === 'reporter') filter.reporterId = actorId;
       } else {
         await lock('adminSessions', { ...login, adminId: actorId });
         context.mayAssign = await grant(context, actorId);
       }
-      const row = await Dispute.findOne(filter).select('category kind reporterId').session(tx).lean();
+      const row = await Dispute.findOne(filter).select('category kind reporterId reporterRole driverId hostId bookingId chargerId').session(tx).lean();
       if (!row) deny(404);
       if (!await DisputeEvent.exists({ caseId, revision: 1, action: 'opened', actorId: row.reporterId }).session(tx)) deny(409);
-      if (mode === 'inspect' || mode === 'change') {
+      if (evidence || mode === 'inspect' || mode === 'change') {
         // Serialize access with reassignment without writing to the original case or audit rows.
         await db.collection('testDisputeGuards').updateOne({ _id: caseId },
           { $inc: { sequence: 1 } }, { session: tx, upsert: true });
@@ -130,6 +133,7 @@ export function changeTestCase(auth, id, body) {
         createdAt: { $gte: new Date(+now - inspectionWindowMs), $lte: now } })
         .sort({ createdAt: -1 }).select('_id').session(tx).lean();
       if (!view) deny(409);
+      await requireReviewedResponses(context, now);
       entry.finding = command.finding;
       entry.inspectionId = view._id;
     }
@@ -137,3 +141,6 @@ export function changeTestCase(auth, id, body) {
     return { ...statusView(caseId, next), replayed: false };
   });
 }
+
+export const { inviteTestRespondent, getTestResponseWindow, submitTestResponse,
+  listTestResponses, inspectTestResponse } = evidenceOperations(withCase);
