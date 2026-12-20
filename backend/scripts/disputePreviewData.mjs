@@ -82,17 +82,28 @@ export async function createDisputePreviewData(db) {
     const states = new Map(latest.map(row => [String(row.caseId), row.status]));
     const cases = own.map(row => ({ id: String(row._id), bookingId: String(row.bookingId),
       category: row.category, status: states.get(String(row._id)) ?? 'opened' }));
-    const invite = await DisputeInvitation.findOne({ caseId: person.invitation, participantId: person.userId })
-      .select('caseId revision').lean();
-    if (invite) {
+    // A handoff invalidates the old invitation. Check each case once against
+    // the live response policy, including invitations created after startup.
+    const latestInvites = await DisputeInvitation.aggregate([
+      { $match: { participantId: person.userId } },
+      { $group: { _id: '$caseId', revision: { $max: '$revision' }, last: { $max: '$_id' } } },
+      { $sort: { last: -1 } }
+    ]);
+    const visible = [];
+    for (const invite of latestInvites) {
+      if (visible.length >= 50) break;
+      const id = String(invite._id);
       try {
-        const window = await getTestResponseWindow(person.auth, person.invitation);
-        if (window.revision === invite.revision) {
-          const row = await Dispute.findById(invite.caseId).select('bookingId').lean();
-          cases.splice(1, 0, { id: person.invitation, bookingId: String(row.bookingId), status: 'invited' });
+        const window = await getTestResponseWindow(person.auth, id);
+        if (window.revision !== invite.revision) continue;
+        const row = await Dispute.findById(invite._id).select('bookingId').lean();
+        if (row && bookings.some(b => b.id === String(row.bookingId))) {
+          visible.push({ id, bookingId: String(row.bookingId), status: 'invited' });
         }
       } catch (error) { if (error.status !== 404) throw error; }
     }
+    cases.splice(1, 0, ...visible);
+    cases.splice(51);
     const ownResponses = await DisputeResponse.find({ actorId: person.userId })
       .select('caseId').lean();
     for (const row of cases) row.sent = ownResponses.filter(r => String(r.caseId) === row.id).length;
