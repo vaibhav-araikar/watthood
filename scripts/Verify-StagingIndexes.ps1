@@ -14,7 +14,7 @@ $old = @{}
 $secure = $null
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
 try {
-    foreach ($key in @('NODE_ENV','WATTHOOD_TEST_MONGO_URI','MONGODB_URI','MONGODB_DB_NAME','NODE_OPTIONS','NODE_PATH','WATTHOOD_ENV','STAGING_MONGODB_HOST','ADMIN_AUTH_ENABLED','JWT_ACCESS_SECRET','OTP_HASH_SECRET','CORS_ORIGINS')) {
+    foreach ($key in @('NODE_ENV','WATTHOOD_TEST_MONGO_URI','MONGODB_URI','MONGODB_DB_NAME','NODE_OPTIONS','NODE_PATH','WATTHOOD_ENV','WATTHOOD_STAGING_MIGRATION','STAGING_MONGODB_HOST','ADMIN_AUTH_ENABLED','JWT_ACCESS_SECRET','OTP_HASH_SECRET','CORS_ORIGINS')) {
         $old[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
         [Environment]::SetEnvironmentVariable($key,$null,'Process')
     }
@@ -27,6 +27,7 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $work 'snapshot.zip'),$tree)
     # Overlay the candidate files only. The previous commit does not yet include this patch.
     $candidate = @(
+        'backend/scripts/stagingFixture.mjs',
         'backend/scripts/plan-staging-indexes.mjs',
         'backend/scripts/verify-staging-indexes-db.mjs',
         'backend/src/config/stagingHealth.js',
