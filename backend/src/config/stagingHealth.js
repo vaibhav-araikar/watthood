@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { HEALTH_ROUTE } from '@watthood/shared';
+import { inspectStagingIndexes, verifySchemaPlan } from './stagingIndexes.js';
 import { startupPolicy } from './stagingPolicy.js';
 
 export async function connectHealthDatabase(uri, dbName, tls) {
@@ -47,17 +48,33 @@ export async function listenForHealth(app, port) {
   return {port:server.address().port,stop};
 }
 
+// Only the staging entry uses this gate. The lower-level listener remains testable in isolation.
+export async function listenWhenReady(app, port, expectedName) {
+  let incomplete = false;
+  try {
+    verifySchemaPlan(mongoose.models);
+    const db = mongoose.connection.db;
+    const report = await inspectStagingIndexes(db,expectedName);
+    if (mongoose.connection.db !== db || mongoose.connection.readyState !== 1) {
+      throw new Error('Lost database connection');
+    }
+    if (!report.ready) {
+      incomplete = true;
+      throw new Error('Index readiness incomplete');
+    }
+    return await listenForHealth(app,port);
+  } catch (error) {
+    await mongoose.disconnect();
+    if (incomplete) throw Object.assign(new Error('Staging readiness incomplete'),{code:'INDEX_NOT_READY'});
+    throw new Error('Staging readiness or listener failed',{cause:error});
+  }
+}
+
 export async function startStagingHealth(app) {
   const config = startupPolicy(process.env);
   if (config.mode !== 'staging') throw new Error('Staging required');
   await connectHealthDatabase(process.env.MONGODB_URI,config.dbName,true);
-  let listener;
-  try {
-    listener = await listenForHealth(app,config.port);
-  } catch {
-    await mongoose.disconnect();
-    throw new Error('Staging listener failed');
-  }
+  const listener = await listenWhenReady(app,config.port,config.dbName);
   const shutdown = () => listener.stop().catch(() => {
     console.error('Staging shutdown failed');
     process.exitCode = 1;

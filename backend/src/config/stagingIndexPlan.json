@@ -1,0 +1,99 @@
+{
+  "accountPreferences": [
+    {"key": {"userId": 1}, "unique": true}
+  ],
+  "adminAuditLogs": [
+    {"key": {"adminId": 1, "createdAt": -1}}
+  ],
+  "admins": [
+    {"key": {"email": 1}, "unique": true},
+    {"key": {"bootstrap": 1}, "unique": true, "partialFilterExpression": {"bootstrap": true}}
+  ],
+  "adminSessions": [
+    {"key": {"adminId": 1}},
+    {"key": {"tokenHash": 1}, "unique": true},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0}
+  ],
+  "authSessions": [
+    {"key": {"userId": 1}},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0},
+    {"key": {"userId": 1, "revokedAt": 1}}
+  ],
+  "bookingLocationAccessLogs": [
+    {"key": {"bookingId": 1, "createdAt": -1}}
+  ],
+  "bookings": [
+    {"key": {"driverId": 1, "idempotencyKey": 1}, "unique": true, "partialFilterExpression": {"idempotencyKey": {"$type": "string"}}},
+    {"key": {"driverId": 1, "createdAt": -1}},
+    {"key": {"hostId": 1, "createdAt": -1}},
+    {"key": {"status": 1, "responseDeadline": 1}},
+    {"key": {"driverId": 1, "status": 1}},
+    {"key": {"hostId": 1, "status": 1}},
+    {"key": {"chargerId": 1, "status": 1}}
+  ],
+  "bookingSlots": [
+    {"key": {"chargerId": 1, "startsAt": 1}, "unique": true},
+    {"key": {"bookingId": 1}}
+  ],
+  "chargers": [
+    {"key": {"hostId": 1, "archivedAt": 1, "createdAt": -1}},
+    {"key": {"location": "2dsphere"}},
+    {"key": {"status": 1, "availabilityStatus": 1, "archivedAt": 1}}
+  ],
+  "chargingAuthorizations": [],
+  "chargingSessions": [
+    {"key": {"bookingId": 1}, "unique": true},
+    {"key": {"chargerId": 1}, "unique": true, "partialFilterExpression": {"status": {"$in": ["in_progress", "awaiting_final_verification", "disputed"]}}},
+    {"key": {"driverId": 1, "createdAt": -1}},
+    {"key": {"hostId": 1, "createdAt": -1}}
+  ],
+  "emailChangeChallenges": [
+    {"key": {"userId": 1}, "unique": true},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0}
+  ],
+  "hostOtpChallenges": [
+    {"key": {"userId": 1}, "unique": true},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0}
+  ],
+  "hosts": [
+    {"key": {"userId": 1}, "unique": true},
+    {"key": {"status": 1, "submittedAt": 1}}
+  ],
+  "meterEvidence": [
+    {"key": {"sessionId": 1, "createdAt": 1}}
+  ],
+  "meterReadings": [
+    {"key": {"sessionId": 1, "readingType": 1}, "unique": true, "partialFilterExpression": {"readingType": {"$in": ["initial", "final"]}, "verificationStatus": "verified"}},
+    {"key": {"sessionId": 1, "recordedAt": 1}}
+  ],
+  "notificationOutbox": [
+    {"key": {"state": 1, "createdAt": 1, "_id": 1}},
+    {"key": {"state": 1, "nextAttemptAt": 1, "createdAt": 1, "_id": 1}},
+    {"key": {"bookingId": 1, "revision": 1}}
+  ],
+  "notificationPreferences": [
+    {"key": {"userId": 1}, "unique": true}
+  ],
+  "notifications": [
+    {"key": {"recipientId": 1, "eventId": 1}, "unique": true},
+    {"key": {"recipientId": 1, "createdAt": -1, "_id": -1}},
+    {"key": {"recipientId": 1, "readAt": 1, "createdAt": -1, "_id": -1}}
+  ],
+  "otpChallenges": [
+    {"key": {"userId": 1, "channel": 1}, "unique": true},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0}
+  ],
+  "passwordResetTokens": [
+    {"key": {"userId": 1}, "unique": true},
+    {"key": {"tokenHash": 1}, "unique": true},
+    {"key": {"expiresAt": 1}, "expireAfterSeconds": 0}
+  ],
+  "users": [
+    {"key": {"email": 1}, "unique": true},
+    {"key": {"phone": 1}, "unique": true}
+  ],
+  "vehicles": [
+    {"key": {"userId": 1, "archivedAt": 1, "createdAt": -1}},
+    {"key": {"userId": 1}, "unique": true, "partialFilterExpression": {"isDefault": true}}
+  ]
+}
