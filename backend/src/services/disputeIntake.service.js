@@ -1,12 +1,12 @@
 import mongoose from 'mongoose';
+import { caseDatabaseEnabled, coordinateCaseOpening } from '../utils/incidentReconciliation.js';
 import { Dispute, DisputeEvent } from '../models/dispute.model.js';
 import { validCaseId, intakeError, parseIntake, participant, caseLinks, caseReceipt } from '../utils/disputeIntake.js';
 
 const oid = value => new mongoose.Types.ObjectId(String(value));
 function enabled(db) {
   return db && mongoose.connection.readyState === 1 && mongoose.connection.db === db &&
-    process.env.NODE_ENV === 'test' && process.env.DISPUTES_TEST_ENABLED === 'true' &&
-    /^wh_test_disputes_[a-f0-9]{20}$/.test(db.databaseName);
+    caseDatabaseEnabled(db.databaseName, process.env);
 }
 async function requireIndexes() {
   for (const model of [Dispute, DisputeEvent]) {
@@ -83,6 +83,7 @@ export function openTestCase(auth, bookingId, body) {
       await db.collection('chargingSessions').findOne({ bookingId: key },
         { projection: { ...fields, bookingId: 1 }, session: tx }) : null;
     const links = caseLinks(input.category, booking, session);
+    await coordinateCaseOpening(booking, lock);
     const [row] = await Dispute.create([{ ...links, ...input, reporterId: actor, reporterRole }], { session: tx });
     await DisputeEvent.create([{ caseId: row._id, action: 'opened', revision: 1, actorId: actor, loginId: login }],
       { session: tx });
