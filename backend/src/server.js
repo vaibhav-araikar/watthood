@@ -1,4 +1,4 @@
-import "dotenv/config";
+import { startup } from "./config/startup.js";
 import mongoose from "mongoose";
 import User from "./models/user.model.js";
 import { getAccessTokenSecret } from "./utils/jwt.js";
@@ -35,6 +35,12 @@ const JWT_ACCESS_SECRET = getAccessTokenSecret();
 
 const startServer = async () => {
   try {
+    if (startup.mode === "staging") {
+      const { startStagingHealth } = await import("./config/stagingHealth.js");
+      await startStagingHealth(app);
+      return;
+    }
+
     // Connect database before starting server
     await connectDB();
 
