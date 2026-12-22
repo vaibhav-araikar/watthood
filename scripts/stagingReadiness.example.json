@@ -1,0 +1,14 @@
+{
+  "accountPlan": "free",
+  "projectRegion": "ap-southeast-2",
+  "atlasLocation": "Mumbai",
+  "atlasTier": "free",
+  "domainControl": false,
+  "privateDnsTested": false,
+  "trustedTlsTested": false,
+  "privateClientTested": false,
+  "stopAndRevokeTested": false,
+  "awsExistingInr": null,
+  "atlasMonthlyInr": null,
+  "otherInr": null
+}
