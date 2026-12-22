@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "mode": "private-rehearsal",
+  "customer": "https://app.stage.example.test",
+  "admin": "https://admin.stage.example.test",
+  "access": "private-network",
+  "tlsPort": 443,
+  "backend": {
+    "address": "127.0.0.1",
+    "port": 5000,
+    "method": "GET",
+    "path": "/api/v1/health"
+  },
+  "database": {
+    "name": "watthood_staging",
+    "tls": true,
+    "autoCreate": false,
+    "autoIndex": false
+  },
+  "runtimeReferences": [
+    "STAGING_MONGODB_HOST",
+    "MONGODB_URI",
+    "JWT_ACCESS_SECRET",
+    "OTP_HASH_SECRET"
+  ],
+  "rollback": "paired-static-builds",
+  "publish": false
+}

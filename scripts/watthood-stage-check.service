@@ -1,0 +1,29 @@
+[Unit]
+Description=WattHood staging host preflight (offline check only)
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+WorkingDirectory=/opt/watthood/staging
+ExecStart=/usr/bin/node /opt/watthood/staging/scripts/stagingHost.mjs
+LoadCredential=host.json:/etc/watthood/staging/host.json
+LoadCredential=STAGING_MONGODB_HOST:/etc/watthood/staging/credentials/STAGING_MONGODB_HOST
+LoadCredential=MONGODB_URI:/etc/watthood/staging/credentials/MONGODB_URI
+LoadCredential=JWT_ACCESS_SECRET:/etc/watthood/staging/credentials/JWT_ACCESS_SECRET
+LoadCredential=OTP_HASH_SECRET:/etc/watthood/staging/credentials/OTP_HASH_SECRET
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=30s
