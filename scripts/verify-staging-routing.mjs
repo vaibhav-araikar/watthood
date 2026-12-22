@@ -12,7 +12,7 @@ import {randomBytes} from 'node:crypto';
 import {admin,customer,openRouting} from './stagingRouting.mjs';
 import {checkBundle} from './deploymentPreflight.mjs';
 
-function certificate() {
+export function certificate() {
   let executable='openssl';
   if (process.platform === 'win32') {
     const result=spawnSync('git',['--exec-path'],{encoding:'utf8'});
@@ -32,7 +32,7 @@ function certificate() {
   return {key,cert};
 }
 
-async function bundle(root,project) {
+export async function bundle(root,project) {
   const dir=join(root,project,'dist');
   const files=new Map();
   for (const entry of await readdir(dir,{recursive:true,withFileTypes:true})) {
@@ -185,7 +185,7 @@ async function run() {
     await Promise.all(stops);
   }
 }
-run().catch(error=>{
+if (import.meta.main) run().catch(error=>{
   console.error('FAIL: Routing verification at '+phase+' ('+error.name+').');
   process.exitCode=1;
 });

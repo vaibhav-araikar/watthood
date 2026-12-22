@@ -61,8 +61,8 @@ function probe(port) {
   });
 }
 
-export async function openRouting({cert,key,frontend,adminFiles,port}) {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid loopback port');
+export async function openRouting({cert,key,frontend,adminFiles,port,offline=false}) {
+  if (offline === true ? port !== undefined : (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('Invalid loopback port');
   const server = createServer({cert,key,minVersion:'TLSv1.2'},async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -79,10 +79,24 @@ export async function openRouting({cert,key,frontend,adminFiles,port}) {
     if (![customer,admin].includes(host) || req.headers.host !== authority ||
         req.headersDistinct.host?.length !== 1) return json(421);
     if (req.headers.origin && req.headers.origin !== 'https://'+authority) return json(403);
+    // These local denials never parse or forward form bodies to Express.
+    if (req.method === 'POST') {
+      const login = host === customer ? '/api/v1/auth/login' : '/api/v1/admin/auth/login';
+      if (req.url === login || (host === customer && req.url === '/api/v1/auth/refresh')) {
+        res.setHeader('Connection','close');
+        const message = req.url === login ? 'Sign-in is disabled in this preview.' : 'Session recovery is disabled in this preview.';
+        return json(404,{success:false,message});
+      }
+    }
     if (req.headers['transfer-encoding'] || (req.headers['content-length'] ?? '0') !== '0') return json(400);
+    if (req.method === 'GET' && req.url === '/favicon.ico') {
+      res.writeHead(204);
+      return res.end();
+    }
     const file = route(host,req.method,req.url);
     if (!file) return json(404);
     if (file === 'health') {
+      if (offline === true) return json(502,{success:false,message:'Health unavailable'});
       try {
         const reply = await probe(port);
         return json(reply.status,reply.body);
