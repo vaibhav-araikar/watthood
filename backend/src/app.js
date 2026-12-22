@@ -49,7 +49,8 @@ app.use(
 );
 
 // Request logging without query strings
-morgan.token("safe-path", (req) => req.path);
+// Only the known health route is safe to print. Other paths may contain identifiers.
+morgan.token("safe-path", (req) => (req.path === HEALTH_ROUTE ? HEALTH_ROUTE : "[redacted]"));
 
 app.use(morgan(":method :safe-path :status :response-time ms"));
 

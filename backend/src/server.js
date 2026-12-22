@@ -33,6 +33,17 @@ import { getOtpSecret } from "./utils/otp.js";
 const PORT = process.env.PORT || 5000;
 const JWT_ACCESS_SECRET = getAccessTokenSecret();
 
+// Avoid printing driver details or relying on arbitrary error fields during cleanup.
+function listenerErrorLabel(error) {
+  try {
+    const code = error?.code;
+    if (["EADDRINUSE", "EACCES", "EADDRNOTAVAIL"].includes(code)) return code;
+  } catch {
+    // Continue shutdown even if the error has a throwing accessor.
+  }
+  return "Error";
+}
+
 const startServer = async () => {
   try {
     if (startup.mode === "staging") {
@@ -110,9 +121,7 @@ const startServer = async () => {
     }
 
     const server = app.listen(PORT, () => {
-      console.log(`WattHood server running on port ${PORT}`);
-      console.log(`Environment: ${process.env.NODE_ENV}`);
-      console.log(`API: http://localhost:${PORT}/api/v1`);
+      console.log("WattHood development server running");
     });
 
     // Controlled test activation only; normal development and production remain disabled.
@@ -124,7 +133,7 @@ const startServer = async () => {
 
     // Handle server startup errors
     server.on("error", async (error) => {
-      console.error("Server error:", error.code || error.name);
+      console.error("Server error:", listenerErrorLabel(error));
 
       await Promise.all([scheduler?.stop(), notificationWorker?.stop()]);
       await mongoose.disconnect();
@@ -146,8 +155,8 @@ const startServer = async () => {
 
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
-  } catch (error) {
-    console.error("Backend startup failed:", error.name);
+  } catch {
+    console.error("Backend startup failed: Error");
     process.exit(1);
   }
 };
