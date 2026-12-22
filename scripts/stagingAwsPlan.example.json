@@ -1,0 +1,44 @@
+{
+  "step": 314,
+  "mode": "offline-proposal",
+  "release": "HOLD",
+  "approvedSpendInr": 0,
+  "monthlyCeilingInr": 2500,
+  "candidate": {
+    "region": "ap-south-1",
+    "instance": "t3.small",
+    "linuxHosts": 1,
+    "gp3GB": 20,
+    "firstSessionHours": 4,
+    "monthlyHours": 24
+  },
+  "network": {
+    "tester": "owner-only",
+    "client": "CloudShell VPC",
+    "ingress": "tester security group to TCP 443 only",
+    "publicIp": false,
+    "internetRoute": false,
+    "management": "closed",
+    "verifyTls": true
+  },
+  "sites": [
+    { "example": "https://app.stage.example.test", "root": "frontend/dist" },
+    { "example": "https://admin.stage.example.test", "root": "admin/dist" }
+  ],
+  "initialCheck": {
+    "backend": "off",
+    "atlas": "disconnected",
+    "health": 502,
+    "otherApi": "closed",
+    "rollback": "paired-static-builds"
+  },
+  "unconfirmed": [
+    "AWS plan and credit expiry",
+    "Atlas tier, region and monthly cost",
+    "owned DNS and trusted TLS",
+    "regional quote and total bill",
+    "access, billing and revocation owners",
+    "start, shutdown and teardown dates",
+    "explicit provisioning approval"
+  ]
+}
