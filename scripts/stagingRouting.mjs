@@ -6,6 +6,12 @@ import {isHealthResponse} from '../shared/index.js';
 // Local rehearsal only. The two authorities share a TLS port, never a file map.
 export const customer = 'app.example.test';
 export const admin = 'admin.example.test';
+// Only the two fixed test profiles are accepted. No hostname comes from a ZIP.
+export function routingHosts(profile='local') {
+  if (profile==='local') return [customer,admin];
+  if (profile==='package') return ['app.stage.example.test','admin.stage.example.test'];
+  throw new Error('Unknown local routing profile');
+}
 const health = '/api/v1/health';
 const pages = new Set(['/', '/login', '/register', '/verify', '/forgot-password', '/reset-password',
   '/discover', '/notifications', '/bookings', '/host/bookings', '/account', '/account/profile',
@@ -61,7 +67,8 @@ function probe(port) {
   });
 }
 
-export async function openRouting({cert,key,frontend,adminFiles,port,offline=false}) {
+export async function openRouting({cert,key,frontend,adminFiles,port,offline=false,profile='local'}) {
+  const hosts=routingHosts(profile);
   if (offline === true ? port !== undefined : (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('Invalid loopback port');
   const server = createServer({cert,key,minVersion:'TLSv1.2'},async (req,res) => {
     res.setHeader('Cache-Control','no-store');
@@ -74,10 +81,11 @@ export async function openRouting({cert,key,frontend,adminFiles,port,offline=fal
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
       res.end(JSON.stringify(body));
     }
-    const host = req.socket.servername;
-    const authority = host+':'+req.socket.localPort;
-    if (![customer,admin].includes(host) || req.headers.host !== authority ||
+    const index = hosts.indexOf(req.socket.servername);
+    const authority = req.socket.servername+':'+req.socket.localPort;
+    if (index < 0 || req.headers.host !== authority ||
         req.headersDistinct.host?.length !== 1) return json(421);
+    const host = index === 0 ? customer : admin;
     if (req.headers.origin && req.headers.origin !== 'https://'+authority) return json(403);
     // These local denials never parse or forward form bodies to Express.
     if (req.method === 'POST') {

@@ -9,10 +9,11 @@ import {createServer} from 'node:http';
 import {request} from 'node:https';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
-import {admin,customer,openRouting} from './stagingRouting.mjs';
+import {admin,customer,openRouting,routingHosts} from './stagingRouting.mjs';
 import {checkBundle} from './deploymentPreflight.mjs';
 
-export function certificate() {
+export function certificate(profile='local') {
+  const [appName,adminName]=routingHosts(profile);
   let executable='openssl';
   if (process.platform === 'win32') {
     const result=spawnSync('git',['--exec-path'],{encoding:'utf8'});
@@ -24,7 +25,7 @@ export function certificate() {
   }
   // Keep both PEM blocks in memory and trust this certificate only in the test client.
   const args=['req','-config','-','-x509','-newkey','rsa:2048','-nodes','-days','1',
-    '-subj','/CN='+customer,'-addext','subjectAltName=DNS:'+customer+',DNS:'+admin,'-keyout','-','-out','-'];
+    '-subj','/CN='+appName,'-addext','subjectAltName=DNS:'+appName+',DNS:'+adminName,'-keyout','-','-out','-'];
   const result=spawnSync(executable,args,{input:'[req]\ndistinguished_name=dn\n[dn]\n',encoding:'utf8',timeout:20000});
   const key=result.stdout?.match(/-----BEGIN (?:RSA )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA )?PRIVATE KEY-----/)?.[0];
   const cert=result.stdout?.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/)?.[0];
@@ -45,7 +46,7 @@ export async function bundle(root,project) {
   return files;
 }
 
-function client(port,ca) {
+export function client(port,ca) {
   return (host,path,{method='GET',headers={}}={}) => new Promise((resolve,reject) => {
     const req=request({hostname:'127.0.0.1',port,servername:host,ca,rejectUnauthorized:true,agent:false,
       method,path,headers:{Host:host+':'+port,...headers},signal:AbortSignal.timeout(8000)},res=>{
@@ -59,7 +60,7 @@ function client(port,ca) {
   });
 }
 
-function check(reply,status,type) {
+export function check(reply,status,type) {
   assert.equal(reply.status,status);
   assert.ok(reply.headers['content-type'].startsWith(type));
   assert.equal(reply.headers['x-content-type-options'],'nosniff');
