@@ -1,0 +1,52 @@
+#wh-page-recovery {
+  box-sizing: border-box;
+  inline-size: min(26rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 5vw, 1.5rem);
+  overflow: auto;
+  color: #fff;
+  background: #14221b;
+  border: 1px solid #2b4034;
+  border-radius: 16px;
+  box-shadow: 0 16px 64px #0006;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  text-align: start;
+  color-scheme: dark;
+}
+#wh-page-recovery::backdrop { background: rgb(8 13 11 / 74%); }
+#wh-page-recovery h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+#wh-page-recovery p {
+  margin: 0.625rem 0 1.25rem;
+  color: #c4d5cb;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+#wh-page-recovery > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+#wh-page-recovery button {
+  flex: 1 0 8rem;
+  min-height: 46px;
+  padding: 0.625rem;
+  border: 1px solid #577363;
+  border-radius: 10px;
+  background: #203229;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+#wh-page-recovery button:last-child { background: #38e88a; color: #080d0b; border-color: transparent; }
+#wh-page-recovery button:hover { background: #2b4034; }
+#wh-page-recovery button:last-child:hover { background: #24c875; }
+#wh-page-recovery button:focus-visible { outline: 3px solid #92f5bc; outline-offset: 3px; }
