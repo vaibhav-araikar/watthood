@@ -87,7 +87,7 @@ try {
     $total = 0
     foreach ($row in $rows) {
         $name = $row.path
-        if ($name -cnotmatch '\A(?:control/(?:release|hosting)\.json|(?:frontend|admin)/dist/(?:index\.html|favicon\.svg|assets/[A-Za-z0-9_-]+\.(?:css|js)))\z' -or
+        if ($name -cnotmatch '\A(?:control/(?:release|hosting)\.json|(?:frontend|admin)/dist/(?:index\.html|favicon\.svg|assets/(?:[A-Za-z0-9_-]+\.(?:css|js)|wh-jakarta-(?:latin|latin-ext|vietnamese)-[A-Za-z0-9_-]{8,}\.woff2)))\z' -or
             $name.Length -gt 180 -or $names.ContainsKey($name) -or $row.bytes -le 0 -or
             $row.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Invalid or duplicate inventory row.' }
         $names[$name] = $true

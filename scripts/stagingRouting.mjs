@@ -18,7 +18,7 @@ const pages = new Set(['/', '/login', '/register', '/verify', '/forgot-password'
   '/account/security', '/account/devices', '/account/notifications', '/account/preferences',
   '/account/vehicles', '/account/host', '/account/chargers']);
 const detail = /^\/(?:book\/[a-f0-9]{24}|bookings\/[a-f0-9]{24}(?:\/charging)?|host\/bookings\/[a-f0-9]{24}\/charging)$/;
-const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',html:'text/html'};
+const types = {js:'text/javascript',css:'text/css',woff2:'font/woff2',svg:'image/svg+xml',html:'text/html'};
 
 export function route(host,method,raw) {
   if (![customer,admin].includes(host) || typeof raw !== 'string' || raw.length > 4096) return null;
@@ -28,6 +28,7 @@ export function route(host,method,raw) {
   const path = raw.split('?',1)[0];
   if (path === '/' || (host === customer && (pages.has(path) || detail.test(path)))) return 'index.html';
   if (host === customer && path === '/favicon.svg') return 'favicon.svg';
+  if (/^\/assets\/wh-jakarta-(?:latin|latin-ext|vietnamese)-[A-Za-z0-9_-]{8,}\.woff2$/.test(path)) return path.slice(1);
   if (/^\/assets\/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(path)) return path.slice(1);
   return null;
 }

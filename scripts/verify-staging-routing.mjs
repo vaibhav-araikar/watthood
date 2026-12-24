@@ -113,7 +113,7 @@ async function run() {
       for (const [file,bytes] of files) {
         if (file==='index.html') continue;
         const result=await get(host,'/'+file);
-        check(result,200,file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'image/svg+xml');
+        check(result,200,file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'image/svg+xml');
         assert.ok(result.body.equals(bytes));
         if (file.startsWith('assets/')) assert.match(result.headers['cache-control'],/immutable/);
       }

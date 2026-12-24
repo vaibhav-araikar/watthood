@@ -27,8 +27,14 @@ export function packageEntries(revision,example,frontend,adminFiles) {
     ['control/release.json',json(record)]
   ]);
   for (const [project,source] of [['frontend',frontend],['admin',adminFiles]]) {
+    for (const [name,data] of source) {
+      if (name.endsWith('.woff2')) {
+        requireValue(Buffer.isBuffer(data) && data.length>=48 && data.length<=262144 &&
+          data.toString('ascii',0,4)==='wOF2' && data.readUInt32BE(8)===data.length);
+      }
+    }
     for (const {path,bytes,sha256} of record.manifest[project].entries) {
-      requireValue(path.length<=160 && /^(?:index\.html|favicon\.svg|assets\/[A-Za-z0-9_-]+\.(?:js|css))$/.test(path));
+      requireValue(path.length<=160 && /^(?:index\.html|favicon\.svg|assets\/(?:[A-Za-z0-9_-]+\.(?:js|css)|wh-jakarta-(?:latin|latin-ext|vietnamese)-[A-Za-z0-9_-]{8,}\.woff2))$/.test(path));
       const data=source.get(path);
       requireValue(data.length===bytes && hash(data)===sha256);
       files.set(project+'/dist/'+path,Buffer.from(data));

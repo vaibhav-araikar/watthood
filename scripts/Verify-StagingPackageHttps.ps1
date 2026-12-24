@@ -45,7 +45,7 @@ try {
             $buffer = [byte[]]::new(16384)
             foreach ($entry in $zip.Entries) {
                 $name = $entry.FullName
-                if ($name -cnotmatch '\A(?:control/(?:release|hosting)\.json|(?:frontend|admin)/dist/(?:index\.html|favicon\.svg|assets/[A-Za-z0-9_-]+\.(?:css|js)))\z' -or
+                if ($name -cnotmatch '\A(?:control/(?:release|hosting)\.json|(?:frontend|admin)/dist/(?:index\.html|favicon\.svg|assets/(?:[A-Za-z0-9_-]+\.(?:css|js)|wh-jakarta-(?:latin|latin-ext|vietnamese)-[A-Za-z0-9_-]{8,}\.woff2)))\z' -or
                     $name.Length -gt 180 -or $seen.ContainsKey($name) -or $entry.Length -le 0 -or
                     $entry.Length -gt (33554432 - $total)) { throw 'Unexpected member name, duplication or size.' }
                 $seen[$name] = $true

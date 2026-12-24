@@ -107,7 +107,6 @@ export async function withBrowser(executable,cert,onEvent,checks) {
 }
 
 export const stale='/assets/expired-0123dead.js';
-const googleFont='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 export function expectedDenial(url,port) {
   return ['https://'+customer+':'+port+'/api/v1/auth/refresh','https://'+customer+':'+port+'/api/v1/auth/login',
     'https://'+admin+':'+port+'/api/v1/admin/auth/login','https://'+customer+':'+port+stale].includes(url);
@@ -116,28 +115,35 @@ export function expectedDenial(url,port) {
 // Do not retain request bodies, authorization values or raw console text.
 export function monitor(port) {
   const counts=new Map(),issues=new Set();
-  let fonts=0;
+  const fonts=new Set();
   function accept({method,params}) {
     if (method==='Runtime.exceptionThrown') issues.add('script exception');
     if (method==='Runtime.consoleAPICalled' && ['error','assert'].includes(params.type)) issues.add('console error');
     if (method==='Log.entryAdded' && params.entry.level==='error') {
       const {source,text,url}=params.entry;
-      if (source==='security' && text.includes(googleFont) && /content security policy/i.test(text)) fonts++;
-      else if (source!=='network' || !expectedDenial(url,port) || !/\b404\b/.test(text)) issues.add('unexpected browser log');
+      if (source!=='network' || !expectedDenial(url,port) || !/\b404\b/.test(text)) issues.add('unexpected browser log');
     }
     if (method==='Network.responseReceived') {
       const {url,status}=params.response;
+      if (status===200 && params.type==='Font') {
+        const u=new URL(url);
+        if (u.protocol==='https:' && [customer,admin].includes(u.hostname) &&
+            u.port===String(port) && /^\/assets\/wh-jakarta-latin-[A-Za-z0-9_-]{8,}\.woff2$/.test(u.pathname) &&
+            params.response.mimeType==='font/woff2') fonts.add(u.hostname);
+        else if(!/^\/assets\/wh-jakarta-(latin-ext|vietnamese)-[A-Za-z0-9_-]{8,}\.woff2$/.test(u.pathname))
+          issues.add('unexpected font');
+      }
       if (status===404 && expectedDenial(url,port)) counts.set(url,1+(counts.get(url)??0));
       else if (status>=400 || expectedDenial(url,port)) issues.add('unexpected response');
     }
     if (method==='Network.requestWillBeSent') {
       const {url,method:verb}=params.request;
-      if (url===googleFont || url.startsWith('data:') || url==='about:blank') return;
+      if (url.startsWith('data:') || url==='about:blank') return;
       const target=new URL(url);
       if (target.protocol!=='https:' || ![admin,customer].includes(target.hostname) ||
           target.port!==String(port)) issues.add('external request');
       if (target.pathname.startsWith('/api/') && (verb!=='POST' || !expectedDenial(url,port))) issues.add('unexpected API call');
     }
   }
-  return {accept,count:url=>counts.get(url)??0,issues:()=>[...issues],fonts:()=>fonts};
+  return {accept,count:url=>counts.get(url)??0,issues:()=>[...issues],fonts:()=>fonts.size};
 }

@@ -39,6 +39,19 @@ async function exercise(call,watch,port) {
   }
   async function layout(width) {
     await evaluate('document.fonts.ready.then(()=>true)');
+    const pagePhase=phase;
+    phase=pagePhase+' - computed family and font loading';
+    const local=await evaluate(`(async()=>{
+      const primary=getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g,'').trim();
+      if(primary!=='Plus Jakarta Sans') return false;
+      for(const weight of [400,500,600,700,800]){
+        const faces=await document.fonts.load(weight+' 16px "Plus Jakarta Sans"','WattHood');
+        if(!faces.length || faces.some(face=>face.status!=='loaded'))return false;
+      }
+      return true;
+    })()`);
+    assert.equal(local,true,'Local Plus Jakarta Sans required');
+    phase=pagePhase+' - layout';
     await delay(300);
     const ok=await evaluate(`innerWidth===${width} && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1 &&
       [...document.querySelectorAll('form input,form select,form button,button.wh-route-retry')].every(el=>{
@@ -121,7 +134,9 @@ async function exercise(call,watch,port) {
   }
   phase='console and network review';
   await delay(200);
-  if (watch.fonts()) console.log('NOTE: External Google Fonts stylesheet blocked by local policy. Layout used fallback fonts.');
+  phase='checking both local font responses';
+  assert.equal(watch.fonts(),2,'Expected both origins to serve the local Latin font');
+  console.log('PASS: Local Plus Jakarta Sans loaded on both origins at weights 400 to 800.');
   if (watch.issues().length) throw new Error('Unexpected browser activity');
   console.log('PASS: No unexpected browser errors, API actions or external requests.');
 }

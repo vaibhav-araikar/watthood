@@ -49,7 +49,7 @@ async function run() {
       phase=host+' assets';
       for (const [file,data] of files) {
         const path=file==='index.html'?'/':'/'+file;
-        const type={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}[file.split('.').pop()];
+        const type={html:'text/html',js:'text/javascript',css:'text/css',woff2:'font/woff2',svg:'image/svg+xml'}[file.split('.').pop()];
         const result=await get(host,path);
         check(result,200,type);
         assert.ok(result.body.equals(data));
