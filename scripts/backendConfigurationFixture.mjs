@@ -24,7 +24,9 @@ export function staging() {
   };
 }
 
-export function fixture(env={},fault='',local={}) {
+// Existing offline suites keep the in-memory HTTP double. The loopback
+// suite may supply a server factory. Database and worker doubles stay fixed.
+export function fixture(env={},fault='',local={},createHealthServer) {
   const events=[],logs=[],mounts=[],settings={},calls=[];
   const proc=Object.assign(new EventEmitter(),{env:{...env},exit:code=>events.push('exit '+code)});
   const log=(...parts)=>logs.push(parts.join(' '));
@@ -112,7 +114,7 @@ export function fixture(env={},fault='',local={}) {
     mongoose:{default:mongoose},express:{default:express},morgan:{default:morgan},
     cors:{default:opts=>{settings.cors=opts;}},helmet:{default:noop},'cookie-parser':{default:noop},
     '@watthood/shared':{HEALTH_ROUTE:host.backend.path},
-    'node:http':{createServer:fn=>{handler=fn;return server;}},'node:events':{once},
+    'node:http':{createServer:createHealthServer ?? (fn=>{handler=fn;return server;})},'node:events':{once},
     'node:util':{isDeepStrictEqual},
     'node:fs':{readFileSync:url=>{
       if(url.href!==new URL('config/stagingIndexPlan.json',src).href)throw new Error('Unexpected read');
