@@ -24,7 +24,36 @@ export function missingImport(payload, origin) {
   return !!match && isPageAsset(match[1], origin);
 }
 
+// A failing route can leave the layout wider than the visible screen.
+// Fixed positioning uses layout coordinates. Include the visual offset
+// when the user has zoomed or panned within that layout.
+function followViewport(win, dialog) {
+  const view = win.visualViewport;
+  if (!view) return () => {};
+
+  function update() {
+    const {width, height, offsetLeft, offsetTop} = view;
+    if (![width, height, offsetLeft, offsetTop].every(Number.isFinite) ||
+        width <= 0 || height <= 0) return;
+    dialog.style.setProperty('--wh-recovery-w', width + 'px');
+    dialog.style.setProperty('--wh-recovery-h', height + 'px');
+    dialog.style.setProperty('--wh-recovery-x', (offsetLeft + width / 2) + 'px');
+    dialog.style.setProperty('--wh-recovery-y', (offsetTop + height / 2) + 'px');
+  }
+
+  update();
+  view.addEventListener('resize', update);
+  view.addEventListener('scroll', update);
+  win.addEventListener('resize', update);
+  return () => {
+    view.removeEventListener('resize', update);
+    view.removeEventListener('scroll', update);
+    win.removeEventListener('resize', update);
+  };
+}
+
 export function installPageRecovery(win) {
+  let disposeDialog;
   const doc = win.document;
   function show() {
     if (!doc.body || doc.getElementById(noticeId)) return;
@@ -48,7 +77,6 @@ export function installPageRecovery(win) {
     stay.textContent = 'Stay here';
     reload.textContent = 'Reload page';
     stay.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), {once: true});
     reload.addEventListener('click', event => {
       if (!event.isTrusted || !dialog.open || reload.disabled) return;
       reload.disabled = true;
@@ -58,7 +86,15 @@ export function installPageRecovery(win) {
     actions.append(stay, reload);
     dialog.append(title, detail, actions);
     doc.body.append(dialog);
-    try { dialog.showModal(); } catch { dialog.remove(); }
+    const stopTracking = followViewport(win, dialog);
+    function clear() {
+      stopTracking();
+      dialog.remove();
+      if (disposeDialog === clear) disposeDialog = undefined;
+    }
+    disposeDialog = clear;
+    dialog.addEventListener('close', clear, {once: true});
+    try { dialog.showModal(); } catch { clear(); }
   }
 
   // Leave normal error propagation and existing error boundaries intact.
@@ -77,7 +113,7 @@ export function installPageRecovery(win) {
   return () => {
     win.removeEventListener('vite:preloadError', onPreload);
     win.removeEventListener('error', onResource, true);
-    doc.getElementById(noticeId)?.remove();
+    disposeDialog?.();
   };
 }
 

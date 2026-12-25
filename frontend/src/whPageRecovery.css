@@ -1,8 +1,16 @@
 #wh-page-recovery {
   box-sizing: border-box;
-  inline-size: min(26rem, calc(100vw - 2rem));
-  max-block-size: calc(100dvh - 2rem);
-  margin: auto;
+  position: fixed;
+  inset: auto;
+  left: var(--wh-recovery-x, 50%);
+  top: var(--wh-recovery-y, 50%);
+  transform: translate(-50%, -50%);
+  margin: 0;
+  inline-size: min(26rem, calc(var(--wh-recovery-w, 100vw) - 2rem));
+  max-inline-size: calc(var(--wh-recovery-w, 100vw) - 2rem);
+  max-block-size: calc(var(--wh-recovery-h, 100dvh) - 2rem);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: clamp(1rem, 5vw, 1.5rem);
   overflow: auto;
   color: #fff;
@@ -34,7 +42,8 @@
   gap: 0.75rem;
 }
 #wh-page-recovery button {
-  flex: 1 0 8rem;
+  flex: 1 1 8rem;
+  min-inline-size: 0;
   min-height: 46px;
   padding: 0.625rem;
   border: 1px solid #577363;
