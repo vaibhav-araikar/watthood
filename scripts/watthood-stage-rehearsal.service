@@ -1,0 +1,30 @@
+[Unit]
+Description=WattHood isolated staging lifecycle rehearsal with synthetic data
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/watthood/rehearsal
+ExecStart=/usr/bin/node /opt/watthood/rehearsal/scripts/stagingService.mjs --rehearse
+DynamicUser=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStartSec=90s
+TimeoutStopSec=10s
+Restart=no
