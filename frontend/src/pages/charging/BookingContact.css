@@ -1,0 +1,16 @@
+.wh-charge .wh-contact { min-width:0; overflow-wrap:anywhere; }
+.wh-contact .wh-contact-note { font-size:.9rem; opacity:.85; }
+.wh-contact .wh-contact-row { display:flex; gap:.6rem; flex-wrap:wrap; }
+.wh-charge .wh-contact button {
+  min-height:44px; max-width:100%; padding:.65rem .95rem; white-space:normal;
+  border:1px solid transparent; border-radius:.85rem; color:white;
+  background:#07644e; line-height:1.45; font-weight:650; cursor:pointer;
+}
+.wh-charge .wh-contact button:disabled { opacity:.55; cursor:wait; }
+.wh-charge .wh-contact button:focus-visible { outline:3px solid #1687cd; outline-offset:3px; }
+.wh-charge .wh-contact .wh-contact-end { color:#922029; background:#fff1f1; border-color:#f3b8bd; }
+.wh-contact ol { padding:0; display:grid; gap:.45rem; max-height:18rem; overflow:auto; }
+.wh-contact ol:empty { display:none; }
+.wh-contact li { justify-self:start; list-style:none; padding:.7rem 1rem; max-width:92%; border-radius:.8rem; background:#edf2f7; color:#152a37; }
+.wh-contact li[data-own="true"] { justify-self:end; background:#d8f5e8; color:#0e4937; }
+.wh-contact li strong { display:block; font-size:.78rem; }

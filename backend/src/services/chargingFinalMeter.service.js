@@ -1,3 +1,4 @@
+import {bookingVoice} from '../utils/bookingVoice.js';
 import mongoose from 'mongoose';
 import ChargingSession from '../models/chargingSession.model.js';
 import MeterReading from '../models/meterReading.model.js';
@@ -14,12 +15,14 @@ async function advance(id,revision,status,fields,session){
 // Records an application-level stop, not physical charger shutdown. Pending intermediate
 // readings are retained as audit evidence, frozen by the status transition, and never billed.
 export async function stopCharging(auth,id,revision){
-  return mongoose.connection.transaction(async session=>{
+  const result=await mongoose.connection.transaction(async session=>{
     const {charging,latest,now}=await loadOccupiedMeterContext(auth,id,revision,'either',session);
     validateStopTime(charging,latest,now);
     await advance(id,revision,'in_progress',{status:FINAL,endedAt:now},session);
-    return {id:String(id),status:FINAL,endedAt:now,revision:revision+1};
+    return {bookingId:String(charging.bookingId),response:{id:String(id),status:FINAL,endedAt:now,revision:revision+1}};
   });
+  bookingVoice.close(result.bookingId);
+  return result.response;
 }
 async function context(auth,id,revision,role,session){
   const c=await loadOccupiedMeterContext(auth,id,revision,role,session,FINAL);

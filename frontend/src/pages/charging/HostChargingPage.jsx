@@ -6,6 +6,7 @@ import {chargingRequest} from '../../utils/authStore.js';
 import {kwh,money,chargingError} from '../../utils/driverCharging.js';
 import {parseHostRecovery,meterWh,validMeterFile,validHostToken,uploadKind} from '../../utils/hostCharging.js';
 import './DriverChargingPage.css';
+import BookingContact from './BookingContact.jsx';
 import './HostChargingPage.css';
 export default function HostChargingPage(){
  const {bookingId}=useParams(),{user,sessionGeneration}=useAuth();
@@ -54,6 +55,9 @@ function HostCharging({bookingId}){
  <header><div><p className="wh-charge-eyebrow"><Zap size={16}/> WattHood charging</p><h1>Manage charging session</h1></div><button disabled={busy} onClick={()=>run()}><RefreshCw size={16}/> Refresh</button></header>
  {error&&<p role="alert" className="wh-charge-error">{error}</p>}{busy&&<p role="status">Updating charging information…</p>}
  {state&&<><section className="wh-charge-card wh-charge-hero"><BatteryCharging size={48}/><h2>{s?s.status.replaceAll('_',' '):'Awaiting driver check-in'}</h2><strong>{kwh(s?.status==='completed'?s.energyConsumedWh:progress?.energyWh)}</strong><p>Verified manual meter consumption</p></section>
+ {import.meta.env.DEV && import.meta.env.VITE_BOOKING_CONTACT==='true' &&
+   ['confirmed','in_progress','completed'].includes(state.booking.status) &&
+   <BookingContact bookingId={bookingId} role="host" />}
  <section className="wh-charge-grid"><div className="wh-charge-card"><p>Electricity rate</p><strong>{money(s?.pricePerKWhPaise)}/kWh</strong></div><div className="wh-charge-card"><p>Electricity subtotal</p><strong>{money(s?.status==='completed'?s.electricityCostPaise:progress?.electricityCostPaise)}</strong></div>{progress&&<div className="wh-charge-card"><p>Duration at last refresh</p><strong>{Math.floor(progress.durationSeconds/60)} min</strong></div>}</section>
  <section className="wh-charge-card wh-charge-actions"><h2><ShieldCheck size={22}/> Host actions</h2>
  {can('verify_authorization')&&<form className="wh-host-charge-form" onSubmit={e=>{e.preventDefault();run('verifyAuthorization');}}><label htmlFor="wh-host-token">Driver authorization token</label><input id="wh-host-token" type="password" autoComplete="off" spellCheck={false} value={token} onChange={e=>setToken(e.target.value)} disabled={busy} maxLength={80}/><button disabled={busy||!validHostToken(token)}>Verify authorization</button></form>}

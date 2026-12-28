@@ -1,8 +1,25 @@
 import mongoose from 'mongoose';
+import {quickMessages,limit} from '../utils/bookingPrivacy.js';
 import { SESSION_STATUS as S, OCCUPIED_SESSION_STATES, validDate, validReadingWh } from '../utils/chargingSession.js';
 const ref=(model,required=true)=>({type:mongoose.Schema.Types.ObjectId,ref:model,required,immutable:required});
 const integer=(required=false)=>({type:Number,required,min:0,validate:value=>(!required&&value===null)||validReadingWh(value),default:required?undefined:null});
+// Hidden from normal session reads. Acknowledgements are bound to this
+// session's final meter reading and to both authenticated accounts.
+const contactMessage = new mongoose.Schema({
+  sender:{type:String,enum:['driver','host'],required:true},
+  code:{type:String,enum:Object.keys(quickMessages),required:true},
+},{_id:false,strict:'throw'});
+const contact = new mongoose.Schema({
+  driver:{type:mongoose.Schema.Types.ObjectId,required:true},
+  owner:{type:mongoose.Schema.Types.ObjectId,required:true},
+  final:{type:mongoose.Schema.Types.ObjectId,required:true},
+  end:{type:Date,required:true},
+  driverConfirmed:{type:Boolean,required:true},
+  hostConfirmed:{type:Boolean,required:true},
+  messages:{type:[contactMessage],default:[],validate:v=>v.length<=limit},
+},{_id:false,strict:'throw'});
 const schema=new mongoose.Schema({
+  privateContact:{type:contact,default:undefined,select:false},
   bookingId:ref('Booking'),driverId:ref('User'),hostId:ref('Host'),chargerId:ref('Charger'),vehicleId:ref('Vehicle'),
   status:{type:String,enum:Object.values(S),default:S.AWAITING_ARRIVAL,required:true},
   checkedInAt:{type:Date,default:null},startedAt:{type:Date,default:null},endedAt:{type:Date,default:null},

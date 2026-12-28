@@ -5,6 +5,7 @@ import useAuth from '../../hooks/useAuth.js';
 import {chargingRequest} from '../../utils/authStore.js';
 import {parseDriverRecovery,evidenceMatches,kwh,money,chargingError} from '../../utils/driverCharging.js';
 import './DriverChargingPage.css';
+import BookingContact from './BookingContact.jsx';
 export default function DriverChargingPage(){
  const {bookingId}=useParams(),{user,sessionGeneration}=useAuth();
  return <Charging key={`${user?.id}:${sessionGeneration}:${bookingId}`} bookingId={bookingId}/>;
@@ -60,6 +61,9 @@ function Charging({bookingId}){
  <header><div><p className="wh-charge-eyebrow"><Zap size={16}/> WattHood charging</p><h1>Your charging session</h1></div><button disabled={busy} onClick={()=>run()}><RefreshCw size={16}/> Refresh</button></header>
  {error&&<p role="alert" className="wh-charge-error">{error}</p>}{busy&&<p role="status">Updating charging information…</p>}
  {state&&<><section className="wh-charge-card wh-charge-hero"><BatteryCharging size={48}/><h2>{s?s.status.replaceAll('_',' '):'Awaiting check-in'}</h2><strong>{kwh(s?.status==='completed'?s.energyConsumedWh:progress?.energyWh)}</strong><p>Verified manual meter consumption</p></section>
+ {import.meta.env.DEV && import.meta.env.VITE_BOOKING_CONTACT==='true' &&
+   ['confirmed','in_progress','completed'].includes(state.booking.status) &&
+   <BookingContact bookingId={bookingId} role="driver" />}
  <section className="wh-charge-grid"><div className="wh-charge-card"><p>Electricity rate</p><strong>{money(s?.pricePerKWhPaise)}/kWh</strong></div><div className="wh-charge-card"><p>Electricity subtotal</p><strong>{money(s?.status==='completed'?s.electricityCostPaise:progress?.electricityCostPaise)}</strong></div>{progress&&<div className="wh-charge-card"><p>Duration at last refresh</p><strong>{Math.floor(progress.durationSeconds/60)} min</strong></div>}</section>
  <section className="wh-charge-card wh-charge-actions"><h2><ShieldCheck size={22}/> Session actions</h2>
  {can('check_in')&&<button disabled={busy} onClick={()=>run('checkIn')}>Check in at charger</button>}

@@ -1,4 +1,5 @@
 import express from 'express';
+import {mountBookingContact} from './bookingContact.routes.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import rateLimit from 'express-rate-limit';
@@ -78,4 +79,5 @@ for(const action of ['accept','reject','cancel']){
     try {const data=await changeBookingLifecycle(req.auth,req.params.id,actionBody(action,req.body));res.json({success:true,data});}catch(error){next(error);}
   });
 }
+mountBookingContact(router,gate,account);
 export default router;

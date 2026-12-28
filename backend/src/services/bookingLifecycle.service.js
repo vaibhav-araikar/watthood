@@ -1,6 +1,7 @@
 import {reconcileCancelledCharging} from './chargingRecovery.service.js';
 import { expirationFilter, processExpirationCandidates } from '../utils/expirationBatch.js';
 import { enqueueBookingNotification } from './bookingNotification.service.js';
+import {bookingVoice} from '../utils/bookingVoice.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import BookingSlot from '../models/bookingSlot.model.js';
@@ -31,7 +32,7 @@ export async function changeBookingLifecycle(auth,id,body){
   const input=parseLifecycle(id,body);
   if(!auth||auth.scope!=='account'||!mongoose.isObjectIdOrHexString(auth.userId)||!mongoose.isObjectIdOrHexString(auth.sessionId))throw bookingError(401,'Account session required');
   await verifyReservationIndexes();
-  return mongoose.connection.transaction(async session=>{
+  const result=await mongoose.connection.transaction(async session=>{
     const now=new Date();
     await lock(User,{_id:auth.userId,accountStatus:'active',emailVerifiedAt:{$type:'date'},role:{$in:['driver','pending_host','verified_host']}},session);
     await lock(AuthSession,{_id:auth.sessionId,userId:auth.userId,revokedAt:null,expiresAt:{$gt:now}},session);
@@ -55,6 +56,8 @@ export async function changeBookingLifecycle(auth,id,body){
     }
     return apply(b,plan,session);
   });
+  if (result.status!=='confirmed') bookingVoice.close(result.id);
+  return result;
 }
 // Explicit bounded maintenance operation, not an HTTP action or scheduled job.
 export async function expireRequestedBookings(limit=50,cursor=null){
