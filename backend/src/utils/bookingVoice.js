@@ -27,7 +27,7 @@ export function createVoiceRelay(now=Date.now) {
   const same = (a,b) => a && a.tab===b.tab && a.session===b.session && a.user===b.user;
   function handle(ctx,command=null) {
     sweep();
-    const {id,role,voice,tab,session,user,binding} = ctx;
+    const {id,role,voice,tab,session,user,binding,recipient} = ctx;
     checkTab(tab);
     if (!['driver','host'].includes(role)) fail();
     let call = calls.get(id);
@@ -36,12 +36,18 @@ export function createVoiceRelay(now=Date.now) {
       if (command) fail(409);
       return {state:'off'};
     }
+    if(call && call.from!==role && call.recipient && call.recipient!==user)fail(403);
     const me = {tab,session,user,expires:now()+30000};
     if (command) {
       validateCommand(command);
       if (command.action==='ring') {
-        if (call || calls.size>=32) fail(409);
-        call={id:randomUUID(),from:role,seats:{[role]:me},binding,active:false,until:now()+30000,frames:{}};
+        if (call || calls.size>=32 || user===recipient) fail(409);
+        // A booking can only ring the opposite participant. Do not reveal
+        // whether a collision is an active call, an unanswered ring or a race.
+        if(recipient)for(const entry of calls.values()){
+          if([entry.recipient,entry.seats[entry.from].user].some(v=>v===user||v===recipient))fail(409);
+        }
+        call={recipient,id:randomUUID(),from:role,seats:{[role]:me},binding,active:false,until:now()+30000,frames:{}};
         calls.set(id,call);
       } else {
         if (!call || call.id!==command.callId) fail(409);
@@ -90,7 +96,18 @@ export function createVoiceRelay(now=Date.now) {
   function closeIfCurrent(id,callId) {
     if (calls.get(id)?.id===callId) close(id);
   }
-  return {handle,exchange,close,sweep,peer,closeIfCurrent};
+  // Internal lookup only. No phone, name or user-specified address is used.
+  function incoming(user){
+    sweep();
+    for(const [id,call] of calls){
+      if(!call.active && call.recipient && call.recipient===user){
+        const caller=call.seats[call.from];
+        return {id,callId:call.id,caller:caller.user,session:caller.session,until:call.until};
+      }
+    }
+    return null;
+  }
+  return {handle,exchange,close,sweep,peer,closeIfCurrent,incoming};
 }
 
 export const bookingVoice = createVoiceRelay();

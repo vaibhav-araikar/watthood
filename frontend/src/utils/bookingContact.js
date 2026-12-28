@@ -1,5 +1,5 @@
 // One controller per mounted, authenticated booking view. No local storage.
-export function watchContact({id,role,request,voice,render,tab=crypto.randomUUID()}) {
+export function watchContact({id,role,request,voice,render,firstCommand,tab=crypto.randomUUID()}) {
   const lifetime = new AbortController();
   let data=null, mic=null, phase='off', pending=false, reading=false, version=0, closed=false;
   const api=(command,signal=lifetime.signal)=>request('contact',{id,tab,command},signal);
@@ -73,7 +73,7 @@ export function watchContact({id,role,request,voice,render,tab=crypto.randomUUID
     }catch{failed();}
   }
   const timer=setInterval(()=>update(),2200);
-  const first=update();
+  const first=update(firstCommand);
   return {first,update,connect,dispose(){
     if(closed)return;
     closed=true;

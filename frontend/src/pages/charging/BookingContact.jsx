@@ -1,16 +1,17 @@
 import {useEffect,useRef,useState} from 'react';
 import {bookingRequest} from '../../utils/authStore.js';
 import {watchContact} from '../../utils/bookingContact.js';
-import {startVoice} from '../../utils/bookingVoice.js';
+import {useCalls} from './CallProvider.jsx';
 import './BookingContact.css';
 
 export default function BookingContact({bookingId,role}) {
+  const calls=useCalls();
   const controller=useRef(null);
-  const [{data,pending,phase,error},render]=useState({});
+  const [{data,pending,error},render]=useState({});
   const peer=role==='driver'?'host':'driver';
   useEffect(()=>{
     if(document.hidden || !window.isSecureContext || !crypto.randomUUID)return;
-    const c=watchContact({id:bookingId,role,request:bookingRequest,voice:startVoice,render});
+    const c=watchContact({id:bookingId,role,request:bookingRequest,render});
     controller.current=c;
     const close=()=>{controller.current=null;c.dispose();};
     const hide=()=>{if(document.hidden)close();};
@@ -24,34 +25,24 @@ export default function BookingContact({bookingId,role}) {
   },[bookingId,role]);
   const run=command=>controller.current?.update(command);
   const call=data?.call;
-  const decide=action=>run({action,callId:call.id});
   return <section className="wh-charge-card wh-contact" aria-label="Private booking contact">
     <h2>{data?.chat?'Quick messages':'Private contact'}</h2>
     <p className="wh-contact-note">Only you and this {peer}. Phone numbers stay hidden.</p>
     {!data&&<p role="status">{error||'Checking contact access…'}</p>}
     {data&&!data.complete&&<>
-      {call.state==='idle'&&<>
-        <p>Both people need this booking open. Keep the charging screen visible during the call.</p>
-        <button type="button" disabled={pending} onClick={()=>run({action:'ring'})}>Call {peer} in WattHood</button>
-      </>}
-      {call.state==='incoming'&&<>
-        <p role="status">Incoming voice call from your {peer}</p>
+      {call.state==='off'?<p>Calling is closed for this booking.</p>:<>
+        <p>Voice stays in WattHood. Keep the app visible while talking.</p>
         <div className="wh-contact-row">
-          <button type="button" disabled={pending} onClick={()=>decide('accept')}>Accept call</button>
-          <button type="button" disabled={pending} className="wh-contact-end" onClick={()=>decide('decline')}>Decline</button>
+          {call.state==='idle'&&!calls.busy&&<button type="button" disabled={pending}
+            onClick={()=>calls.dial(bookingId,role)}>Call {peer}</button>}
+          {calls.busy&&<button type="button" onClick={calls.expand}>Return to call</button>}
+          {!calls.busy&&call.state==='incoming'&&<button type="button" onClick={calls.check}>Show incoming call</button>}
+          {!calls.busy&&call.state==='busy'&&<p>Call active in another tab.</p>}
+          <button type="button" className="wh-call-alerts" onClick={calls.alerts}
+            aria-pressed={calls.enabled}>{calls.enabled?'Turn off extra alerts':'Enable call alerts'}</button>
         </div>
+        <p className="wh-contact-note" role="status">{calls.notice}</p>
       </>}
-      {call.state==='busy'&&<p>Call open in another tab.</p>}
-      {call.state==='outgoing'&&<p role="status">Calling your {peer}…</p>}
-      {call.state==='accepted'&&<>
-        <p role="status">{phase==='on'?'Microphone on':phase==='starting'?'Connecting microphone…':'Call accepted. Both people must connect their microphones.'}</p>
-        <p>Keep numbers, passwords and private details out of the conversation.</p>
-      </>}
-      {['accepted','outgoing'].includes(call.state)&&<div className="wh-contact-row">
-        {call.state==='accepted'&&phase==='off'&&<button type="button" disabled={pending} onClick={()=>controller.current?.connect()}>Connect microphone</button>}
-        <button type="button" className="wh-contact-end" disabled={pending} onClick={()=>decide('hangup')}>End call</button>
-      </div>}
-      {call.state==='off'&&<p>Calls are unavailable for this booking.</p>}
       <p className="wh-contact-note">Quick messages unlock after completion and both end confirmations.</p>
     </>}
     {data?.complete&&!data.chat&&<>

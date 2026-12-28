@@ -1,0 +1,63 @@
+/* WattHood Electric Forest. The native dialog sits above the current route. */
+.whv-root,.whv-root *{box-sizing:border-box}
+.whv-root {
+  --whv-green:var(--color-primary,#38e88a);
+  --whv-ink:var(--color-background,#080d0b);
+  --whv-border:var(--color-border,#2b4034);
+  --whv-soft:var(--color-text-secondary,#a0b3a8);
+  font:500 16px/1.45 var(--font-sans,"Plus Jakarta Sans",system-ui,sans-serif);
+  color:var(--color-text-primary,#fff);
+}
+.whv-root svg{display:block;width:1.55rem;height:1.55rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.whv-call{position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--whv-border);border-radius:28px;background:var(--whv-ink);width:min(420px,100vw);max-width:100vw;max-height:100dvh;overscroll-behavior:contain;overflow:auto;box-shadow:0 32px 80px #0008}
+.whv-call::backdrop{background:#040906cc;backdrop-filter:blur(7px)}
+.whv-shell{display:flex;flex-direction:column;gap:18px;min-height:min(670px,94dvh);padding:20px 24px 26px;background:radial-gradient(ellipse at 50% 30%,#17453388,transparent 60%),linear-gradient(165deg,#101b17,#080d0b 80%)}
+.whv-top,.whv-brand,.whv-lock,.whv-bar{display:flex;align-items:center}
+.whv-top{justify-content:space-between;min-height:44px}
+.whv-brand{font-size:17px;font-weight:800;letter-spacing:-.6px;gap:7px}
+.whv-brand svg,.whv-badge svg{width:21px;height:21px;fill:currentColor;stroke-width:1}
+.whv-brand svg{color:var(--whv-green)}
+.whv-body,.whv-controls,.whv-root .whv-button{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.whv-body{flex:1;gap:8px;padding:22px 0 6px}
+.whv-avatar{position:relative;display:grid;place-items:center;width:clamp(90px,16dvh,132px);aspect-ratio:1;margin:0 0 25px;background:linear-gradient(145deg,#204d37,#113522);border-radius:50%;border:1px solid #38e88a63;color:#92f5bc;box-shadow:0 0 0 13px #38e88a09,0 0 0 27px #38e88a06}
+.whv-avatar>svg{width:54%;height:54%;stroke-width:1.35}
+.whv-badge{position:absolute;right:0;bottom:2%;width:30%;height:30%;background:var(--whv-green);color:var(--whv-ink);border:3px solid #101b17;border-radius:50%;display:grid;place-items:center}
+.whv-ringing:before{content:"";position:absolute;inset:-1px;border:1px solid #38e88a77;border-radius:50%;animation:whv-pulse 2.2s ease-out infinite}
+@keyframes whv-pulse{to{transform:scale(1.65);opacity:0}}
+.whv-call .whv-name{font-size:clamp(29px,5dvh,37px);letter-spacing:-.04em;font-weight:750;margin:0;line-height:1.2;color:white}
+.whv-status{font-size:16px;color:var(--whv-green);font-weight:650}
+.whv-clock{font-size:19px;letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1.3}
+.whv-call .whv-lock,.whv-call .whv-hint{font-size:13px;line-height:1.4;margin:4px 0 0;color:var(--whv-soft)}
+.whv-lock{gap:6px}
+.whv-lock svg{width:15px;height:15px}
+.whv-controls{gap:14px}
+.whv-actions{display:flex;align-items:start;justify-content:space-evenly;width:100%;gap:6px}
+.whv-root .whv-button{gap:7px;font:inherit;cursor:pointer;color:#eef8f1;background:none;border:0;padding:3px;min-height:44px;min-width:44px;line-height:1.5}
+.whv-circle{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#203229;color:white;border:1px solid #486355}
+.whv-green .whv-circle,.whv-danger .whv-circle{width:66px;height:66px;background:var(--whv-green);color:#080d0b;border-color:transparent}
+.whv-danger .whv-circle{background:#eb4653;color:white}
+.whv-green svg,.whv-danger svg{width:30px;height:30px;fill:currentColor}
+.whv-selected .whv-circle{background:#e5f6eb;color:#080d0b}
+.whv-label{font-size:13px;font-weight:650}
+.whv-button:hover .whv-circle{filter:brightness(1.14)}
+.whv-button:disabled{opacity:.6}
+.whv-button:focus-visible{outline:2px solid var(--whv-green);outline-offset:2px;border-radius:14px}
+.whv-mini .whv-label,.whv-bar .whv-label{display:none}
+.whv-mini .whv-circle,.whv-bar .whv-circle{width:44px;height:44px}
+.whv-bar{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:10000;gap:14px;max-width:calc(100vw - 24px);padding:6px 9px;border-radius:36px;background:#14221b;border:1px solid #38e88a66;box-shadow:0 6px 32px #0009}
+.whv-bar .whv-clock{font-size:15px;color:var(--whv-green)}
+.wh-charge .wh-contact .wh-call-alerts{background:transparent;border-color:var(--color-border,#2b4034);color:var(--color-primary-light,#92f5bc)}
+.whv-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:11000;width:max-content;max-width:90vw;padding:14px 20px;background:#14221b;border:1px solid #2b4034;border-radius:18px;box-shadow:0 12px 42px #0009}
+@media(max-width:500px){
+  .whv-call{width:100vw;max-width:100vw;border:0;border-radius:0}
+  .whv-shell{min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 18px max(26px,env(safe-area-inset-bottom))}
+}
+@media(max-height:650px){
+  .whv-shell,.whv-controls{gap:6px}.whv-body{padding:6px 0;gap:4px}.whv-avatar{width:76px;margin-bottom:12px}
+  .whv-circle,.whv-green .whv-circle,.whv-danger .whv-circle{width:50px;height:50px}
+}
+@media(max-height:450px) and (min-width:520px){
+  .whv-call{width:min(760px,100vw)}.whv-shell{display:grid;grid-template-columns:1fr 1fr;padding:10px 14px;gap:4px}
+  .whv-top{grid-column:1/-1}.whv-avatar{width:54px}.whv-avatar .whv-badge{display:none}.whv-call .whv-name{font-size:22px}
+}
+@media(prefers-reduced-motion:reduce){.whv-ringing:before{animation:none}}

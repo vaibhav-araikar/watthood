@@ -259,7 +259,7 @@ test('the real service derives two identity-bound confirmations and rejects revo
     return next(path,ctx);
   }});
   try{
-    const {contactRequest:request,contactAudio:audio}=await import(url);
+    const {contactRequest:request,contactAudio:audio,incomingCall:inboxCall}=await import(url);
     const d={scope:'account',userId:D,sessionId:id('6')},h={...d,userId:O,sessionId:id('7')};
     const a=randomUUID(),b=randomUUID();
     await assert.rejects(request({...d,scope:'admin'},B,a));
@@ -268,13 +268,28 @@ test('the real service derives two identity-bound confirmations and rejects revo
     await assert.rejects(request(h,B,b,ack));
     const ring=await request(h,B,b,{action:'ring'});
     const callId=ring.call.id;
+    assert.deepEqual(await inboxCall(h,b),{invite:null});
+    const invite=(await inboxCall(d,a)).invite;
+    assert.deepEqual(Object.keys(invite).sort(),['bookingId','callId','remainingMs','role']);
+    assert.equal(invite.bookingId,B);assert.equal(invite.callId,callId);
+    assert.equal(invite.role,'driver');assert.ok(invite.remainingMs>0&&invite.remainingMs<=30000);
+    assert.deepEqual(await inboxCall({...d,userId:id('9')},a),{invite:null});
     await request(d,B,a,{action:'accept',callId});
+    assert.deepEqual(await inboxCall(d,a),{invite:null});
     assert.equal(await audio(d,B,a,callId,frame()),null);
     assert.deepEqual(await audio(h,B,b,callId,frame()),frame());
     revoked=O;
     await assert.rejects(audio(d,B,a,callId,frame()));
     revoked='';
     assert.equal((await request(d,B,a)).call.state,'idle');
+    const second=await request(h,B,b,{action:'ring'});
+    revoked=O;
+    await assert.rejects(request(d,B,a,{action:'accept',callId:second.call.id}));
+    assert.deepEqual(await inboxCall(d,a),{invite:null});
+    revoked='';
+    await request(d,B,a,{action:'ring'});
+    c.booking.status='cancelled';
+    assert.deepEqual(await inboxCall(h,b),{invite:null});
     c=sample('completed');
     assert.equal((await request(d,B,a,ack)).chat,false);
     await assert.rejects(request(d,B,a,ack));
@@ -376,7 +391,7 @@ test('route registration preserves account guards, write origin checks, no-store
   const hooks=registerHooks({resolve(path,ctx,next){
     if(ctx.parentURL===url){
       if(path.endsWith('bookingContact.service.js'))return {shortCircuit:true,
-        url:'data:text/javascript,export function contactRequest(){} export function contactAudio(){}'};
+        url:'data:text/javascript,export function contactRequest(){} export function contactAudio(){} export function incomingCall(){}'};
       if(Object.hasOwn(globalThis[tag],path))return {shortCircuit:true,
         url:'data:text/javascript,export default globalThis.'+tag+'['+JSON.stringify(path)+']'};
     }
@@ -389,9 +404,10 @@ test('route registration preserves account guards, write origin checks, no-store
     const {mountBookingContact}=await import(url);
     const gate=()=>{},account=[()=>{},()=>{},()=>{}];
     mountBookingContact(router,gate,account);
-    assert.equal(routes.length,3);
+    assert.equal(routes.length,4);
+    assert.equal(routes[3][0],'/calls/incoming');
     for(const [path,first,guard,...other] of routes){
-      assert.ok(path==='/:id/contact'||path==='/:id/contact/audio');
+      assert.ok(path==='/:id/contact'||path==='/:id/contact/audio'||path==='/calls/incoming');
       assert.equal(first,gate);
       assert.deepEqual(other.slice(0,3),account);
       let headers,passes=0;
@@ -400,7 +416,7 @@ test('route registration preserves account guards, write origin checks, no-store
       assert.equal(passes,1);
       assert.match(headers['Cache-Control'],/no-store/);
     }
-    for(const route of routes.slice(1)){
+    for(const route of routes.slice(1,3)){
       const trusted=route[6];
       const res={status:n=>({json:()=>n})};
       assert.equal(trusted({get:()=>undefined},res,()=>0),403);

@@ -2,7 +2,7 @@ import express from 'express';
 import {requireTrustedOrigin} from '../middleware/csrf.middleware.js';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
-import {contactRequest,contactAudio} from '../services/bookingContact.service.js';
+import {contactRequest,contactAudio,incomingCall} from '../services/bookingContact.service.js';
 import {frameBytes,fail,localContactEnabled} from '../utils/bookingPrivacy.js';
 
 export function mountBookingContact(router,gate,account) {
@@ -36,4 +36,8 @@ export function mountBookingContact(router,gate,account) {
         res.type('application/octet-stream').end(frame);
       } finally { req.body.fill(0); }
     });
+  router.get('/calls/incoming',...guards,perMinute(90),async(req,res)=>{
+    const data=await incomingCall(req.auth,tab(req));
+    res.json({success:true,data});
+  });
 }

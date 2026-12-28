@@ -1,4 +1,4 @@
-# Step 344 · Booking privacy in local development
+# Steps 344–345 · Booking privacy in local development
 
 This change leaves production and staging contact disabled. The installer does not start a server, access a database, read credentials, request microphone access, send audio or activate any feature.
 
@@ -21,7 +21,15 @@ No contact operation returns a phone, email, free-form profile, address, peer ID
 
 Both roles use their existing booking and charging screens. This development feature is off by default. Controlled testing requires the existing development booking and charging test gates, the test authorization key, a dedicated local wh_test_ replica set, the backend BOOKING_CONTACT_TEST_ENABLED flag and the Vite VITE_BOOKING_CONTACT flag set to true. Never use real accounts, credentials, meter photos or Atlas for this check. Keep both the browser and the API on loopback, with the browser origin in the trusted origins list. Do not expose through a tunnel or reverse proxy. The server checks the direct socket address and does not trust forwarded IP headers. The database name gate alone cannot prove where a database is hosted.
 
-Use separate browser profiles for the two synthetic users. Open the same booking on both charging screens and keep both visible. One user calls. The other accepts or declines inside WattHood. After acceptance each must explicitly choose Connect microphone. Leaving or hiding the screen aborts capture. Calls are foreground only. Neither telephone service nor external signaling is used.
+## Private in-app calling
+
+Use separate browser profiles for the two synthetic users. Start on the caller's charging screen after host acceptance. The signed-in recipient can stay on another WattHood route. Neither side can enter a phone number or different recipient. The server resolves the opposite booking participant, verifies both accounts and binds acceptance to a specific invitation, session and tab. Only a current invite for the signed-in user can appear in the call inbox. The internal booking and invitation references are used for authorization. Only the role appears on the call screen.
+
+The call dialog is available throughout the open app. It uses the shared Electric Forest palette. Accept authorizes a microphone request. Calling also authorizes a microphone request once the other participant accepts. Browser permission is still required. Decline never starts capture. The elapsed timer starts when a peer audio frame arrives. Mute disables the input track and sends silence. Sound controls the received audio locally. A separate Output selector appears only where the browser supports choosing a playback device.
+
+Minimize keeps a return and end control visible while navigating in the same app. Switching away from the tab during a conversation ends capture. Stop charging, cancellation, account changes, permission failure and an unavailable peer close the call. Keep both profiles visible when testing audio. A confirmed booking permits a new invitation if both participants are free.
+
+Extra alerts are opt-in per signed-in tab. Incoming invitations are checked about every 2.2 seconds. A hidden, running tab can show a generic browser alert when permitted. Clicking it requests focus. Only the in-app Accept button can answer. Denied permission still allows the visible in-app prompt. Browser throttling, sound policies and multiple signed-in tabs can affect alert delivery. There is no SMS, telephone or push service. A closed browser receives no alert.
 
 A single Node process relays raw mono PCM over authenticated requests. Participants must trust this local server with their audio. This is a functional prototype with audible delay, no end-to-end encryption, no mobile background notifications and no multi-server call routing. One pending frame per direction expires after 1.1 seconds. Ringing expires after 30 seconds. A connected sender has a five-second heartbeat. Up to 32 concurrent calls are allowed in the process. A restart loses calls. The relay does not write audio to disk. Already delivered or playing audio cannot be recalled.
 
@@ -29,6 +37,6 @@ Either party can stop charging without waiting for the other. The existing final
 
 ## Verification and release boundary
 
-The Node suite uses generated records, model doubles, test audio, mocked browser APIs and middleware checks. It does not establish live database concurrency, real devices, browser permissions or audio quality. Next test both roles on an isolated local replica set with two visible browser profiles. Include competing end acknowledgements, revoked credentials, a booking cancellation during a call, a stop during playback, microphone denial and an unrelated account. Rebuild and recheck both site artifacts and the backend kit after this source change. Earlier build reports cover their original revisions only.
+The Node suites use generated records, model doubles, test audio, mocked browser APIs and middleware checks. They do not establish live database concurrency, real devices, browser permissions or audio quality. Next test both roles on an isolated local replica set with two visible browser profiles. Include competing end acknowledgements, revoked credentials, a booking cancellation during a call, a stop during playback, microphone denial and an unrelated account. Rebuild and recheck both site artifacts and the backend kit after this source change. Earlier build reports cover their original revisions only.
 
 Keep release, hosting, AWS plan changes, real users, Atlas and spending on hold. Step 343 mobile recovery geometry remains a separate investigation.

@@ -1,16 +1,23 @@
 import api from './api.js';
 const config=(token,signal)=>({headers:{Authorization:`Bearer ${token}`},signal});
 const data=response=>{if(response.data?.success!==true||!response.data.data)throw Error('Unexpected booking response');return response.data.data;};
-const contactPath=id=>{
+const requireLocalContact=()=>{
   const local=url=>['127.0.0.1','localhost','[::1]'].includes(url.hostname)&&
     ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;
   if(!import.meta.env.DEV || import.meta.env.VITE_BOOKING_CONTACT!=='true' ||
      !local(window.location)||!local(new URL(api.defaults.baseURL||'/',window.location.href)))throw Error('Local only');
+};
+const contactPath=id=>{
+  requireLocalContact();
   if(typeof id!=='string'||!/^[a-f0-9]{24}$/.test(id))throw Error('Invalid booking');
   return '/bookings/'+id+'/contact';
 };
 const contactConfig=(token,tab,signal)=>({signal,timeout:4500,headers:{Authorization:`Bearer ${token}`,'X-WattHood-Tab':tab}});
 export const bookingApi={
+  callInbox:async(token,{tab},signal)=>{
+    requireLocalContact();
+    return data(await api.get('/bookings/calls/incoming',contactConfig(token,tab,signal)));
+  },
   contact:async(token,{id,tab,command},signal)=>{
     const url=contactPath(id),opts=contactConfig(token,tab,signal);
     return data(command?await api.post(url,command,opts):await api.get(url,opts));

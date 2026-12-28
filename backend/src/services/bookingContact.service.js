@@ -57,15 +57,39 @@ async function snapshot(auth,id,tab,body,callId) {
       if (updated.modifiedCount!==1) fail(409);
       p=contactPolicy({...context,charging:{...charging,privateContact:next}});
     }
-    const seat={id,role:p.role,voice:p.voice,tab,user:String(userId),session:String(auth.sessionId),
+    const seat={id,recipient:String(p.role==='driver'?owner._id:driver._id),role:p.role,voice:p.voice,tab,user:String(userId),session:String(auth.sessionId),
       binding:[driver._id,owner._id,host._id,charger._id].join('/')};
     return {seat,p};
   },{readConcern:{level:'snapshot'}});
+}
+// The account inbox never lists bookings. Recheck the invitation against
+// current participants, booking state and the caller's unrevoked session.
+async function validCaller(invite) {
+  const ok=await AuthSession.exists({_id:invite.session,userId:invite.caller,revokedAt:null,
+    expiresAt:{$gt:new Date()}}).session(null);
+  if(!ok)relay.closeIfCurrent(invite.id,invite.callId);
+  return Boolean(ok);
+}
+export async function incomingCall(auth,tab) {
+  if(auth?.scope!=='account'||!mongoose.isObjectIdOrHexString(auth.userId)||
+     !mongoose.isObjectIdOrHexString(auth.sessionId))fail(401);
+  checkTab(tab);
+  const invite=relay.incoming(String(auth.userId));
+  if(!invite||!await validCaller(invite))return {invite:null};
+  const {seat,p}=await snapshot(auth,invite.id,tab,null);
+  const call=relay.handle(seat);
+  if(call.state!=='incoming'||call.id!==invite.callId)return {invite:null};
+  return {invite:{bookingId:invite.id,role:p.role,callId:call.id,
+    remainingMs:Math.max(0,invite.until-Date.now())}};
 }
 export async function contactRequest(auth,id,tab,body=null) {
   if (body!==null) validateCommand(body);
   const {seat,p}=await snapshot(auth,id,tab,body);
   const voiceCommand=body && !['send','confirmEnd'].includes(body.action);
+  if(body?.action==='accept'){
+    const invite=relay.incoming(String(auth.userId));
+    if(!invite||invite.id!==id||invite.callId!==body.callId||!await validCaller(invite))fail(409);
+  }
   const call=relay.handle(seat,voiceCommand?body:null);
   if (call.state==='outgoing' && !cleanup) {
     cleanup=setInterval(relay.sweep,1000);
