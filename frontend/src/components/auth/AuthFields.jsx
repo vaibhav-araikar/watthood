@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Eye, EyeOff, Phone, ChevronDown, LoaderCircle, AlertCircle } from "lucide-react";
 import { countries } from "../../utils/phone.js";
 import "./AuthFields.css";
@@ -6,12 +6,19 @@ import "./AuthFields.css";
 // Reusable authentication input
 export const AuthInput = ({ label, name, type = "text", icon: Icon, ...props }) => {
   const [visible, setVisible] = useState(false);
+  // A reveal belongs to this attempt only. Re-mask before the next paint.
+  const isPassword = type === "password";
+  const reveal = isPassword && visible && !props.disabled;
+  useLayoutEffect(() => {
+    if (isPassword && (props.disabled || props.value === "")) setVisible(false);
+  }, [isPassword, props.disabled, props.value]);
+
   return <div className="wh-field">
     <label htmlFor={name}>{label}</label>
     <div className="wh-input-wrap">
       {Icon && <Icon className="wh-input-icon" size={18} aria-hidden="true" />}
-      <input id={name} name={name} type={visible ? "text" : type} className={Icon ? "wh-has-icon" : ""} {...props} />
-      {type === "password" && <button type="button" className="wh-eye" onClick={() => setVisible(v => !v)} aria-pressed={visible} aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`} disabled={props.disabled}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+      <input id={name} name={name} type={reveal ? "text" : type} className={Icon ? "wh-has-icon" : ""} {...props} />
+      {isPassword && <button type="button" className="wh-eye" onClick={() => setVisible(v => !v)} aria-pressed={reveal} aria-label={`${reveal ? "Hide" : "Show"} ${label.toLowerCase()}`} disabled={props.disabled}>{reveal ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
     </div>
   </div>;
 };

@@ -32,6 +32,15 @@ const LoginPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Keep each identifier, but never carry a password to a different method.
+  const changeMode = (next) => {
+    if (next !== mode) {
+      setPassword("");
+      setMode(next);
+    }
+    setError("");
+  };
+
   // Validate login form
   const validateForm = (identifier) => {
     if (
@@ -106,10 +115,7 @@ const LoginPage = () => {
           type="button"
           aria-pressed={mode === "email"}
           disabled={isSubmitting}
-          onClick={() => {
-            setMode("email");
-            setError("");
-          }}
+          onClick={() => changeMode("email")}
         >
           Email
         </button>
@@ -118,10 +124,7 @@ const LoginPage = () => {
           type="button"
           aria-pressed={mode === "mobile"}
           disabled={isSubmitting}
-          onClick={() => {
-            setMode("mobile");
-            setError("");
-          }}
+          onClick={() => changeMode("mobile")}
         >
           Mobile number
         </button>
@@ -159,6 +162,7 @@ const LoginPage = () => {
         {/* Password input */}
         {/* Show or hide password */}
         <AuthInput
+          key={mode}
           label="Password"
           name="password"
           type="password"

@@ -17,10 +17,13 @@ import { AuthInput, AuthError } from "../../components/auth/AuthFields.jsx";
 
 import { resetPassword, getAuthError } from "../../services/auth.service.js";
 
+import {
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_BYTES,
+  getPasswordBytes,
+} from "../../utils/changePassword.js";
 import "./ForgotPasswordPage.css";
 import "./ResetPasswordPage.css";
-
-const MIN_PASSWORD_LENGTH = 8;
 
 const ResetPasswordPage = () => {
   const location = useLocation();
@@ -48,7 +51,7 @@ const ResetPasswordPage = () => {
   const isValidToken = /^[a-f0-9]{64}$/.test(token);
 
   // Calculate password size in UTF-8 bytes
-  const passwordBytes = new TextEncoder().encode(newPassword).length;
+  const passwordBytes = getPasswordBytes(newPassword);
 
   // Remove sensitive reset token from browser URL
   useEffect(() => {
@@ -92,8 +95,8 @@ const ResetPasswordPage = () => {
     }
 
     // Validate maximum password size
-    if (passwordBytes > 72) {
-      setError("Password must not exceed 72 bytes.");
+    if (passwordBytes > MAX_PASSWORD_BYTES) {
+      setError(`Password must not exceed ${MAX_PASSWORD_BYTES} bytes.`);
       return;
     }
 
@@ -247,13 +250,13 @@ const ResetPasswordPage = () => {
 
                   <div
                     className={
-                      newPassword && passwordBytes <= 72
+                      newPassword && passwordBytes <= MAX_PASSWORD_BYTES
                         ? "wh-reset-rule wh-reset-rule-valid"
                         : "wh-reset-rule"
                     }
                   >
                     <CheckCircle2 size={16} />
-                    Maximum 72 UTF-8 bytes
+                    Maximum {MAX_PASSWORD_BYTES} UTF-8 bytes
                   </div>
 
                   <div

@@ -17,10 +17,12 @@ import {
   AuthLoading,
 } from "../../components/auth/AuthFields.jsx";
 import { normalizePhone } from "../../utils/phone.js";
+import {
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_BYTES,
+  getPasswordBytes,
+} from "../../utils/changePassword.js";
 import "./RegisterPage.css";
-
-// Development minimum is 8; production builds retain 15 until sign-in MFA exists.
-const MIN_PASSWORD_LENGTH = import.meta.env.PROD ? 15 : 8;
 
 const RegisterPage = () => {
   const { isLoading, isAuthenticated, isVerified } = useAuth();
@@ -44,9 +46,9 @@ const RegisterPage = () => {
   };
 
   // Calculate password requirements
-  const passwordBytes = new TextEncoder().encode(formData.password).length;
+  const passwordBytes = getPasswordBytes(formData.password);
   const hasMinimumLength = formData.password.length >= MIN_PASSWORD_LENGTH;
-  const hasValidByteLength = passwordBytes <= 72;
+  const hasValidByteLength = passwordBytes <= MAX_PASSWORD_BYTES;
   const passwordsMatch =
     formData.password !== "" && formData.password === formData.confirmPassword;
 
@@ -61,7 +63,7 @@ const RegisterPage = () => {
     if (!phone) return "Enter a valid mobile number for the selected country";
     if (!hasMinimumLength)
       return `Password must contain at least ${MIN_PASSWORD_LENGTH} characters`;
-    if (!hasValidByteLength) return "Password must not exceed 72 bytes";
+    if (!hasValidByteLength) return `Password must not exceed ${MAX_PASSWORD_BYTES} bytes`;
     if (!passwordsMatch) return "Passwords do not match";
     return "";
   };
@@ -201,7 +203,7 @@ const RegisterPage = () => {
                   : ""
             }
           >
-            <CheckCircle2 size={13} /> Maximum 72 bytes
+            <CheckCircle2 size={13} /> Maximum {MAX_PASSWORD_BYTES} bytes
           </span>
         </div>
 
