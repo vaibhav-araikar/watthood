@@ -84,3 +84,48 @@ export function watchContact({id,role,request,voice,render,firstCommand,tab=cryp
     data=null;
   }};
 }
+
+// Own only the booking panel. Calls and microphone gestures belong to CallProvider.
+export function observeVisibleContact({id,role,request,render,doc=document,win=window}) {
+  let active=null,away=false,disposed=false,version=0,ready=false;
+  function sync(){
+    if(disposed)return;
+    if(doc.hidden||away){
+      version++;
+      ready=false;
+      const previous=active;
+      active=null;
+      previous?.dispose();
+      render({});
+      return;
+    }
+    if(active)return;
+    const ticket=++version;
+    active=watchContact({id,role,request,render(value){
+      if(disposed||ticket!==version||doc.hidden||away)return;
+      ready=!!value.data&&!value.error&&!value.pending;
+      render(value);
+    }});
+  }
+  function hide(){away=true;sync();}
+  function show(){away=false;sync();}
+  doc.addEventListener('visibilitychange',sync);
+  win.addEventListener('pagehide',hide);
+  win.addEventListener('pageshow',show);
+  sync();
+  return {
+    update(command){
+      if(disposed||away||doc.hidden||!ready||!['confirmEnd','send'].includes(command?.action))return;
+      return active?.update(command);
+    },
+    dispose(){
+      if(disposed)return;
+      disposed=true;
+      doc.removeEventListener('visibilitychange',sync);
+      win.removeEventListener('pagehide',hide);
+      win.removeEventListener('pageshow',show);
+      active?.dispose();
+      active=null;
+    }
+  };
+}

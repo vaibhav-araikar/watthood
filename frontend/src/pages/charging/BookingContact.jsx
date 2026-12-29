@@ -1,26 +1,32 @@
-import {useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import {bookingRequest} from '../../utils/authStore.js';
-import {watchContact} from '../../utils/bookingContact.js';
+import useAuth from '../../hooks/useAuth.js';
+import {observeVisibleContact} from '../../utils/bookingContact.js';
 import {useCalls} from './CallProvider.jsx';
 import './BookingContact.css';
 
 export default function BookingContact({bookingId,role}) {
+  const {user,sessionGeneration,isAuthenticated,isVerified}=useAuth();
+  if(!isAuthenticated||!isVerified||!user?.id)return null;
+  const scope=JSON.stringify([user.id,sessionGeneration,bookingId,role]);
+  return <ContactPanel key={scope} bookingId={bookingId} role={role}/>;
+}
+
+function ContactPanel({bookingId,role}) {
   const calls=useCalls();
   const controller=useRef(null);
   const [{data,pending,error},render]=useState({});
   const peer=role==='driver'?'host':'driver';
-  useEffect(()=>{
-    if(document.hidden || !window.isSecureContext || !crypto.randomUUID)return;
-    const c=watchContact({id:bookingId,role,request:bookingRequest,render});
+  useLayoutEffect(()=>{
+    if(!window.isSecureContext||!window.crypto?.randomUUID){
+      render({error:'Use a supported secure browser for private contact.'});
+      return;
+    }
+    const c=observeVisibleContact({id:bookingId,role,request:bookingRequest,render});
     controller.current=c;
-    const close=()=>{controller.current=null;c.dispose();};
-    const hide=()=>{if(document.hidden)close();};
-    document.addEventListener('visibilitychange',hide);
-    window.addEventListener('pagehide',close);
     return ()=>{
-      document.removeEventListener('visibilitychange',hide);
-      window.removeEventListener('pagehide',close);
-      close();
+      controller.current=null;
+      c.dispose();
     };
   },[bookingId,role]);
   const run=command=>controller.current?.update(command);
