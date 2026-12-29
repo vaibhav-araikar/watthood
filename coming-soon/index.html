@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080d0b">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-5pKHMma7UKa1h7usIgD3rImalB3gDN2+8/Ihg4/PiHo='">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-Ep3FmWlvI176WFPwzsQcW8nOQoVJrxiUelRP0H8ds/A='">
   <title>WattHood | EV charging in your neighbourhood</title>
   <meta name="description" content="Find a nearby home charger for your EV or share your own with local drivers.">
   <link rel="canonical" href="https://watthood.world/">
@@ -138,6 +138,29 @@ h2{font-size:1.6rem;letter-spacing:-.04em;line-height:1.25;margin:0 2.5rem 1.2re
 @media(max-width:760px){.cta{align-items:center}.cta a{width:100%}#form-note{font-size:.845rem}}
 h1,.lede{overflow-wrap:anywhere}
 .dialog-body p:empty{display:none}
+main{padding-block:clamp(2rem,5vh,5rem)}
+#clock:not([hidden]){display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,25rem);margin-top:1.65rem}
+#clock div{position:relative;text-align:center;color:#c8dad1;font-size:clamp(.62rem,2.7vw,.71rem);font-weight:650;letter-spacing:.09em;text-transform:uppercase}
+#clock div+div:before{content:"";position:absolute;left:0;top:13%;height:74%;width:1px;background:#c4ffe444}
+#clock b{display:block;font-size:clamp(1.9rem,8vw,2.6rem);font-weight:700;letter-spacing:-.045em;line-height:1.12;color:#fff;font-variant-numeric:tabular-nums;margin-bottom:.5rem}
+#clock div:last-child b,.insta:hover{color:var(--green)}
+.air{margin-left:1.3rem;padding-left:1.3rem;border-left:1px solid var(--line)}
+.air strong{color:#f1fff8}
+.insta{display:inline-flex;gap:.5rem;align-items:center;color:inherit;min-height:44px;text-decoration:none}
+.cta{margin-top:1.65rem}
+@media(max-width:925px){
+ footer{flex-wrap:wrap;gap:.3rem}
+ .air{display:block;margin:.35rem 0 0;padding:0;border:0}
+ .foot-links{gap:.8rem}
+}
+@media(max-width:760px){
+ .eyebrow{letter-spacing:.12em;font-size:.71rem}
+ #clock{margin:1.45rem auto 0}
+ .cta{margin-top:1.45rem}
+ .foot-links .domain,.foot-links i:last-of-type{display:none}
+ footer{padding-block:1rem}
+}
+@media(max-width:354px){footer{flex-direction:column;text-align:center}.foot-links{gap:1.4rem}}
   </style>
 </head>
 <body>
@@ -153,9 +176,12 @@ h1,.lede{overflow-wrap:anywhere}
   <main class="wrap">
     <!-- HERO START | At launch replace this section with the approved product hero and link. -->
     <section class="intro" aria-labelledby="hero">
-      <div class="eyebrow"><span></span>Coming soon</div>
+      <div class="eyebrow"><span></span><time id="launch" datetime="2027-01-01T00:00:00+05:30">Launching 1 January 2027</time></div>
       <h1 id="hero">Power Together.<br><em>Drive Further.</em></h1>
       <p class="lede">Find a nearby EV charger or share your home charger with drivers in your neighbourhood.</p>
+      <div id="clock" role="timer" aria-label="Time until launch" hidden>
+        <div><b>00</b>Days</div><div><b>00</b>Hours</div><div><b>00</b>Minutes</div><div><b>00</b>Seconds</div>
+      </div>
       <div class="cta">
         <a id="notify" class="primary" href="https://forms.gle/9Xrf6cKyQjHjV2RA6" target="_blank" rel="noopener noreferrer" aria-describedby="form-note"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg>Notify me</a>
         <span id="form-note">Join the launch list on Google Forms.</span>
@@ -164,8 +190,8 @@ h1,.lede{overflow-wrap:anywhere}
     <!-- HERO END -->
   </main>
   <footer class="wrap">
-    <span>© <span id="year">2026</span> WattHood</span>
-    <div class="foot-links"><button data-open="privacy">Privacy</button><i aria-hidden="true"></i>
+    <span>© <span id="year">2026</span> WattHood<span class="air">A product by <strong>Airnet</strong></span></span>
+    <div class="foot-links"><a class="insta" href="https://www.instagram.com/watthood/" target="_blank" rel="noopener noreferrer" aria-label="Follow WattHood on Instagram"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>@watthood</a><i aria-hidden="true"></i><button data-open="privacy">Privacy</button><i aria-hidden="true"></i>
       <button class="domain" data-open="share" aria-label="Share watthood.world"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-earth" aria-hidden="true"><path d="M21.54 15H17a2 2 0 0 0-2 2v4.54"></path><path d="M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17"></path><path d="M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05"></path><circle cx="12" cy="12" r="10"></circle></svg>watthood.world</button>
     </div>
   </footer>
@@ -213,7 +239,31 @@ h1,.lede{overflow-wrap:anywhere}
 'use strict';
 const one = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
-one('#year').textContent=new Date().getFullYear();
+const launch=one('#launch'),clock=one('#clock');
+const target=Date.parse(launch.dateTime);
+const parts=clock.querySelectorAll('b');
+let tick;
+function updateClock(){
+  clearTimeout(tick);
+  const now=Date.now();
+  one('#year').textContent=new Date(now+19800000).getUTCFullYear();
+  const left=target-now;
+  if(!(left>0)){
+    clock.hidden=true;
+    launch.textContent=left>-86400000?'Launch day · 1 January 2027':'Neighbourhood EV charging';
+    one('#form-note').textContent='Get WattHood updates on Google Forms.';
+    if(left>-86400000)tick=setTimeout(updateClock,86400000+left+5);
+    return;
+  }
+  const n=Math.ceil(left/1000);
+  [Math.floor(n/86400),Math.floor(n/3600)%24,Math.floor(n/60)%60,n%60]
+    .forEach((v,i)=>{parts[i].textContent=String(v).padStart(2,'0')});
+  clock.hidden=false;
+  tick=setTimeout(updateClock,(left%1000||1000)+5);
+}
+document.addEventListener('visibilitychange',updateClock);
+window.addEventListener('pageshow',updateClock);
+updateClock();
 const link=one('#link');
 link.value=location.hostname==='vaibhav-araikar.github.io'
   ? 'https://vaibhav-araikar.github.io/watthood/' : 'https://watthood.world/';
