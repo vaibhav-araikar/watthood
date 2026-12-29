@@ -1,0 +1,212 @@
+// Run in the disposable Step 353 snapshot only. No credentials or production API.
+import assert from "node:assert/strict";
+import { realpath } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import { setTimeout as delay } from "node:timers/promises";
+import { customer, openRouting, route } from "./stagingRouting.mjs";
+import { certificate, bundle } from "./verify-staging-routing.mjs";
+import { withBrowser, monitor } from "./stagingBrowser.mjs";
+import { fixture } from "./discoveryFixture.mjs";
+
+let phase = "snapshot";
+async function labBundle(root) {
+  const dir = join(root, "frontend");
+  const prod = await bundle(root, "frontend");
+  process.chdir(dir);
+  const require = createRequire(join(dir, "package.json"));
+  const vite = await import(pathToFileURL(require.resolve("vite")).href);
+  const seen = new Set();
+  const replacements = new Map(Object.entries(fixture).map(([file, code]) =>
+    [vite.normalizePath(join(dir, "src", file)), code]));
+  const result = await vite.build({
+    root: dir, mode: "production", envDir: false, logLevel: "warn",
+    plugins: [{
+      name: "watthood-local-discovery", enforce: "pre",
+      load(id) {
+        const path = vite.normalizePath(id);
+        if (!replacements.has(path)) return null;
+        seen.add(path);
+        return replacements.get(path);
+      },
+    }],
+    build: { write: false, sourcemap: false, emptyOutDir: false },
+  });
+  assert.equal(seen.size, replacements.size);
+  const files = new Map();
+  for (const build of [result].flat()) {
+    for (const output of build.output) {
+      const name = output.fileName;
+      assert.equal(route(customer, "GET", name === "index.html" ? "/" : "/" + name), name);
+      files.set(name, Buffer.from(output.type === "chunk" ? output.code : output.source));
+    }
+  }
+  assert.ok(files.has("index.html"));
+  if (prod.has("favicon.svg")) files.set("favicon.svg", prod.get("favicon.svg"));
+  return files;
+}
+
+async function exercise(call, watch, port) {
+  const origin = "https://" + customer + ":" + port;
+  async function evaluate(expression) {
+    const r = await call("Runtime.evaluate", {expression, returnByValue:true, awaitPromise:true});
+    assert.ok(!r.exceptionDetails);
+    return r.result.value;
+  }
+  async function wait(condition) {
+    const until = Date.now() + 15000;
+    while (Date.now() < until) {
+      if (await evaluate("Boolean(" + condition + ")")) return;
+      await delay(60);
+    }
+    throw Error("Timed out");
+  }
+  const q = s => "document.querySelector(" + JSON.stringify(s) + ")";
+  const button = text => "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===" + JSON.stringify(text) + ")";
+  const click = selector => evaluate(q(selector) + ".click()");
+  const callCount = op => "window.whLab.calls.filter(c=>c.op===" + JSON.stringify(op) + ").length";
+  const submit = () => click(".wh-discovery-primary");
+  const card = q(".wh-discovery-card");
+  const link = q(".wh-discovery-details a");
+  const address = q(".wh-details-address");
+  const price = 'input[step="0.01"]';
+  const latitude = '.wh-discovery-manual input[min="-90"]';
+  async function visit(path, ready) {
+    await evaluate("window.__oldDiscovery=true");
+    const url = origin + path;
+    const nav = await call("Page.navigate", {url});
+    assert.ok(!nav.errorText);
+    await wait('!window.__oldDiscovery && !document.hidden && document.readyState==="complete" && location.href===' +
+      JSON.stringify(url) + " && window.whLab && (" + ready + ")");
+  }
+  async function change(selector, value) {
+    await evaluate('(()=>{const el=' + q(selector) + ';' +
+      'Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,'+JSON.stringify(value)+');' +
+      'el.dispatchEvent(new Event("input",{bubbles:true}))})()');
+  }
+  async function release() {
+    assert.equal(await evaluate("whLab.held.signal.aborted"), true);
+    await evaluate("whLab.held.release()");
+    await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+  }
+  async function fits() {
+    assert.equal(await evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"), true);
+  }
+  const pin = 'whLab.markers.find(m=>m.map && m.title.startsWith("Approximate"))';
+  await call("Page.bringToFront");
+  await call("Emulation.setFocusEmulationEnabled", {enabled:true});
+  for (const [width,height] of [[1280,900],[390,844],[320,640]]) {
+    phase = width + " discovery fixture";
+    await call("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:width<800});
+    await visit("/discover", "whLab.pick && whLab.place && " + q(".wh-discovery-area:enabled"));
+    phase = width + " late place result";
+    await evaluate("whLab.place()");
+    await wait("whLab.resolvePlace && " + q(".wh-discovery-primary:disabled"));
+    await evaluate("whLab.pick(19,72)");
+    await wait(q(latitude)+'.value==="19" && '+q(".wh-discovery-primary:enabled"));
+    await evaluate("whLab.resolvePlace()");
+    await click(".wh-discovery-locationbar button[aria-expanded]");
+    await wait(q(".wh-discovery-filtergrid:not([hidden]) "+price));
+    await change(price, "8.999");
+    phase = width + " price precision";
+    await submit();
+    await wait(q(".wh-discovery-error")+'?.textContent.includes("decimal")');
+    assert.equal(await evaluate(callCount("nearby")),0);
+    await change(price, "8.50");
+    await submit();
+    phase = width + " listing and map";
+    await wait(card + " && " + pin);
+    assert.equal(await evaluate("whLab.calls[0].args.maxPricePaise===850 && whLab.calls[0].args.lat==='19.000000'"), true);
+    assert.deepEqual(await evaluate(pin+".position"), {lat:19.01,lng:72.88});
+    await evaluate(pin+".click()");
+    await wait(link);
+    assert.equal(await evaluate(link+".getAttribute('href')"),"/book/"+"a".repeat(24));
+    await fits();
+    phase = width + " filter edit";
+    await change(price,"9");
+    await wait("!"+link+" && !"+card+" && !"+pin);
+    phase = width + " late search";
+    await evaluate('whLab.hold="nearby"');
+    await submit();
+    await wait("whLab.held && "+q(".wh-discovery-primary:disabled"));
+    await evaluate("whLab.pick(20,73)");
+    await wait(q(latitude)+'.value==="20" && '+q(".wh-discovery-primary:enabled"));
+    await release();
+    assert.equal(await evaluate("!"+card+" && !"+link),true);
+    phase = width + " search this area";
+    await evaluate("whLab.pan(19.1,72.7)");
+    await click(".wh-discovery-area");
+    await wait(card);
+    assert.equal(await evaluate("whLab.calls.at(-1).args.lng"),"72.700000");
+    phase = width + " late details";
+    await evaluate('whLab.held=null;whLab.hold="details"');
+    await click(".wh-discovery-card");
+    await wait("whLab.held");
+    await click(".wh-discovery-manual summary");
+    await change(latitude,"21");
+    await wait("!"+card);
+    await release();
+    assert.equal(await evaluate("!"+link),true);
+    phase = width + " changed price";
+    await evaluate("whLab.changed=true");
+    await submit();
+    await wait(card);
+    await click(".wh-discovery-card");
+    await wait(q('.wh-discovery-results [role="alert"]')+'?.textContent.includes("changed")');
+    assert.equal(await evaluate("!"+link+" && !"+card),true);
+    await click(".wh-discovery-filtergrid button");
+    await wait(q(price)+'.value===""');
+    await fits();
+    console.log("PASS | "+width+"px | map, filters, listing changes and late responses");
+
+    phase = width + " location reveal";
+    const reveal = button("Reveal location");
+    await visit("/bookings/"+"b".repeat(24),reveal);
+    assert.equal(await evaluate("!"+address+" && "+callCount("location")+"===0"),true);
+    await evaluate(reveal+".click()");
+    await wait(address+'?.textContent.includes("Example test gate")');
+    await fits();
+    phase = width + " history restoration";
+    const restore = 'for(const t of ["pagehide","pageshow"])window.dispatchEvent(new PageTransitionEvent(t,{persisted:true}))';
+    await evaluate(restore);
+    await wait("!"+address+" && "+reveal+" && "+callCount("bookingDetails")+"===2");
+    assert.equal(await evaluate(callCount("location")),1);
+    phase = width + " cancelled booking with pending reveal";
+    await evaluate('whLab.hold="location"');
+    await evaluate(reveal+".click()");
+    await wait("whLab.held");
+    await evaluate('whLab.status="cancelled";'+restore);
+    await wait(q(".wh-history-cancelled")+" && !"+address);
+    await release();
+    assert.equal(await evaluate("!"+reveal+" && !"+address+" && "+callCount("location")+"===2"),true);
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | deliberate reveal, restored tab and cancelled booking");
+  }
+}
+
+async function run() {
+  const root = await realpath(fileURLToPath(new URL("../",import.meta.url)));
+  assert.equal(basename(root),"repo");
+  assert.equal(dirname(dirname(root)),await realpath(tmpdir()));
+  assert.match(basename(dirname(root)),/^WH19-[a-f0-9]{32}$/);
+  assert.equal(process.env.NODE_ENV,"production");
+  for (const k of Object.keys(process.env)) assert.ok(!/^(?:VITE_|WATTHOOD_|MONGODB_URI)/i.test(k));
+  phase = "in-memory test bundle";
+  const frontend = await labBundle(root);
+  phase = "isolated HTTPS";
+  const tls = certificate();
+  const router = await openRouting({...tls, frontend, adminFiles:new Map(), offline:true});
+  try {
+    const watch = monitor(router.port);
+    phase = "isolated browser";
+    await withBrowser(process.argv[2],tls.cert,watch.accept,call=>exercise(call,watch,router.port));
+    assert.deepEqual(watch.issues(),[]);
+  } finally { await router.stop(); }
+  console.log("PASS | discovery fixture closed | simulated map, location and booking only");
+}
+if (import.meta.main) run().catch(() => {
+  console.error("STOP | discovery browser | "+phase);
+  process.exitCode=1;
+});

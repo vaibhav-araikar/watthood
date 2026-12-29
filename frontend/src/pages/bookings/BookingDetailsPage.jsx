@@ -21,16 +21,53 @@ function Details({id}){
     if(operation!=='location')setRow(null);
     try{
       if(operation==='cancel')await bookingRequest('cancel',args,c.signal);
+      if(c.signal.aborted)return;
       const data=await bookingRequest(operation==='location'?'location':'bookingDetails',id,c.signal);
       if(c.signal.aborted)return;
-      if(operation==='location'){if(canReveal(row,Date.now()))setLocation(parseLocation(data));}
+      if(operation==='location'){if(!document.hidden&&canReveal(row,Date.now()))setLocation(parseLocation(data));}
       else setRow(parseDetails(data,id));
     }catch(e){if(!c.signal.aborted)setError(detailError(e,operation));}
     finally{if(active.current===c){active.current=null;if(!c.signal.aborted)setBusy(false);}}
   }
   useEffect(()=>{run('bookingDetails');const timer=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);active.current?.abort();active.current=null;};},[]);
   useEffect(()=>{if(location&&!canReveal(row,now))setLocation(null);},[now,row,location]);
-  useEffect(()=>{function hide(){if(document.hidden){setLocation(null);active.current?.abort();active.current=null;setBusy(false);}}document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
+  // A restored history entry can contain a previous render. Invalidate the
+  // reveal on departure and fetch status only on return. Never replay a cancel.
+  useEffect(()=>{
+    let away = false;
+    function hide() {
+      away = true;
+      active.current?.abort();
+      active.current = null;
+      setLocation(null);
+      setRow(null);
+      setConfirm(false);
+      setBusy(false);
+      setError('');
+    }
+    function resume() {
+      if (!away || document.hidden) return;
+      away = false;
+      setNow(Date.now());
+      run('bookingDetails');
+    }
+    function visibility() {
+      if (document.hidden) hide();
+      else resume();
+    }
+    function restored(event) {
+      if (event.persisted && !away) hide();
+      resume();
+    }
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [id]);
   // A short reveal limits stale information if the other party cancels.
   useEffect(()=>{
     if(!location)return;

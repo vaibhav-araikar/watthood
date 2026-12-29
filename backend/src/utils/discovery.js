@@ -1,3 +1,5 @@
+import { contactFreeAddress } from "./bookingLocation.js";
+
 // Validate bounded discovery queries without accepting MongoDB operators.
 const connectors = new Set(["type1", "type2", "ccs1", "ccs2", "chademo", "gbt_ac", "gbt_dc", "nacs", "other"]);
 export function parseDiscoveryQuery(query) {
@@ -25,6 +27,8 @@ export function discoveryEligibility() {
 }
 function activeOwnerStages() {
   return [
+    // A location edit requires a new verification before either public read.
+    { $match: { $expr: { $gte: ["$locationVerifiedAt", "$locationConfirmedAt"] } } },
     { $lookup: { from: "hosts", localField: "hostId", foreignField: "_id", as: "host" } },
     { $unwind: "$host" },
     { $match: { "host.status": "approved" } },
@@ -70,4 +74,35 @@ export function validateDiscoveryId(id) {
 }
 export function buildDiscoveryDetailsPipeline(objectId) {
   return [{ $match: { ...discoveryEligibility(), _id: objectId } }, ...activeOwnerStages(), { $limit: 1 }, { $project: publicFields() }];
+}
+
+// Use the same response boundary for the nearby list and a direct lookup.
+// Do not serialize a complete aggregation result, even if the projection changes.
+export function publicCharger(row, nearby = false) {
+  const id = typeof row?._id === "string" ? row._id : row?._id?.toHexString?.();
+  if (typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id)) return null;
+  const { chargingType, connectorTypes, powerKW, pricePerKWhPaise, city } = row;
+  if (row.availabilityStatus !== "available" || row.currency !== "INR" ||
+      !["ac", "dc"].includes(chargingType) || !Array.isArray(connectorTypes) ||
+      !connectorTypes.length || connectorTypes.length > connectors.size ||
+      new Set(connectorTypes).size !== connectorTypes.length || !connectorTypes.every(c => connectors.has(c)) ||
+      !Number.isFinite(powerKW) || powerKW < 0.1 || powerKW > 500 ||
+      !Number.isSafeInteger(pricePerKWhPaise) || pricePerKWhPaise < 1 || pricePerKWhPaise > 10000) return null;
+
+  if (typeof city !== "string" || !city.trim() || city.length > 80 ||
+      !contactFreeAddress([city]) || /[\p{N}\p{Cc}\p{Cf}]/u.test(city.normalize("NFKC"))) return null;
+  const { latitude, longitude } = row.approximateLocation ?? {};
+  const onGrid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound && Number(n.toFixed(2)) === n;
+  if (!onGrid(latitude, 90) || !onGrid(longitude, 180)) return null;
+  const result = {
+    _id: id, chargingType, connectorTypes: [...connectorTypes], powerKW, pricePerKWhPaise,
+    currency: "INR", availabilityStatus: "available", city: city.trim(),
+    approximateLocation: { latitude, longitude }, bookingEnabled: false,
+  };
+  if (nearby) {
+    const km = row.distanceBandKm;
+    if (!Number.isInteger(km) || km < 0 || km > 50) return null;
+    result.distanceBandKm = km;
+  }
+  return result;
 }
