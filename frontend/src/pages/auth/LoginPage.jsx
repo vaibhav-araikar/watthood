@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { Mail, LockKeyhole, ArrowRight, LoaderCircle } from "lucide-react";
 import useAuth from "../../hooks/useAuth.js";
 import { getAuthError } from "../../services/auth.service.js";
@@ -14,6 +14,7 @@ import AuthSuccessNotice from "../../components/auth/AuthSuccessNotice.jsx";
 import "./LoginPage.css";
 
 const LoginPage = () => {
+  const destination = useLocation().state?.findCharger === true ? "/discover" : "/";
   const {
     login,
     isAuthenticated,
@@ -94,7 +95,7 @@ const LoginPage = () => {
 
   // Redirect authenticated users
   if (isAuthenticated)
-    return <Navigate to={isVerified ? "/" : "/verify"} replace />;
+    return <Navigate to={isVerified ? destination : "/verify"} replace />;
 
   return (
     <div className="wh-login-page">

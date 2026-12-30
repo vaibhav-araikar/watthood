@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 
 import { LoaderCircle, ShieldAlert } from "lucide-react";
 
@@ -23,6 +23,7 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
     restoreSession,
   } = useAuth();
 
+  const { pathname } = useLocation();
   const [retrying, setRetrying] = useState(false);
 
   // Retry authentication session restoration
@@ -70,7 +71,7 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
 
   // Redirect unauthenticated users
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={pathname === "/discover" ? { findCharger: true } : null} />;
   }
 
   // Redirect users with unverified email

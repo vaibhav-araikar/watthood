@@ -15,7 +15,7 @@ import ProfileAvatar from "./ProfileAvatar.jsx";
 
 import "./FoundationAccountNav.css";
 
-// Display account navigation on the development home page
+// Display account navigation on the customer home page
 const FoundationAccountNav = () => {
   const {
     user,
@@ -113,12 +113,6 @@ const FoundationAccountNav = () => {
       {isVerified && (
         <Link to="/bookings" className="wh-foundation-account-link">
           My bookings <ArrowRight size={17} />
-        </Link>
-      )}
-
-      {isVerified && (
-        <Link to="/discover" className="wh-foundation-account-link">
-          Find chargers <ArrowRight size={17} />
         </Link>
       )}
 

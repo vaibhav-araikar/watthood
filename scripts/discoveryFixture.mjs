@@ -1,21 +1,24 @@
-// Vite substitutes these four modules in the disposable browser test build only.
+// Vite substitutes these modules in the disposable browser test build only.
 // The real pages, hooks within those pages, and map component handle all state.
 export const fixture = {
   "main.jsx": `
     import { createRoot } from "react-dom/client";
     import { MemoryRouter, Routes, Route } from "react-router";
+    import FoundationPage from "./pages/FoundationPage.jsx";
     import DiscoveryPage from "./pages/discovery/DiscoveryPage.jsx";
     import BookingDetailsPage from "./pages/bookings/BookingDetailsPage.jsx";
     import "./styles/global.css";
     createRoot(document.getElementById("root")).render(
       <MemoryRouter initialEntries={[window.location.pathname]}>
         <Routes>
+          <Route path="/" element={<FoundationPage/>}/>
           <Route path="/discover" element={<DiscoveryPage/>}/>
           <Route path="/bookings/:bookingId" element={<BookingDetailsPage/>}/>
         </Routes>
       </MemoryRouter>
     );
   `,
+  "components/account/FoundationAccountNav.jsx": "export default function Account(){ return null; }",
   "hooks/useAuth.js": `export default function useAuth(){return {user:{id:'test-driver'}}}`,
   "utils/authStore.js": `
     const listing = {
@@ -24,6 +27,16 @@ export const fixture = {
       availabilityStatus: "available", approximateLocation: {latitude:19.01,longitude:72.88},
     };
     const lab = window.whLab = {calls:[], hold:"", status:"confirmed", released:0};
+    Object.assign(lab, { gpsCount:0, mapCount:0, gpsMode:"ok" });
+    Object.defineProperty(navigator, "geolocation", { configurable:true, value:{
+      getCurrentPosition(success,failure) {
+        lab.gpsCount++;
+        const send=()=>success({coords:{latitude:19.01239,longitude:72.87987}});
+        if(lab.gpsMode==="denied") failure({code:1});
+        else if (lab.gpsMode==="waiting") lab.finishGPS=send;
+        else send();
+      }
+    }});
     function reply(op, data, signal) {
       if (!signal || signal.aborted) throw Error();
       if (lab.hold !== op) return Promise.resolve(data);
@@ -35,7 +48,12 @@ export const fixture = {
     }
     export function discoveryRequest(op, args, signal) {
       lab.calls.push({op,args});
-      if (op === "nearby") return reply(op, [{...listing, distanceBandKm:2}], signal);
+      if (op === "nearby") {
+        if (lab.problem) throw Object.assign(Error(),{response:{status:lab.problem}});
+        const items = [{...listing, distanceBandKm:2}];
+        if (lab.more) items.push({...listing, _id:"c".repeat(24), powerKW:22, distanceBandKm:3, pricePerKWhPaise:600});
+        return reply(op, lab.empty ? [] : items, signal);
+      }
       if (op === "details" && args === listing._id) {
         return reply(op, {...listing, pricePerKWhPaise:lab.changed ? 851 : 850}, signal);
       }
@@ -94,6 +112,8 @@ export const fixture = {
     }
     window.google = {maps:{importLibrary:async()=>({PlaceAutocompleteElement}),event:{clearInstanceListeners(){}}}};
     export async function loadGoogleMaps() {
+      lab().mapCount++;
+      if (lab().noMap) throw Error();
       return {Map:TestMap,AdvancedMarkerElement:Marker,PinElement:class {},mapId:"fixture"};
     }
   `,

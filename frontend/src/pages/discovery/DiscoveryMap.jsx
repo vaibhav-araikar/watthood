@@ -14,7 +14,7 @@ export default function DiscoveryMap({
   const container = useRef(null),
     map = useRef(null),
     libs = useRef(null);
-  const actions = useRef({ onSelect, onLocation, onSearchArea, busy });
+  const actions = useRef({ onSelect, onLocation });
   const [ready, setReady] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function DiscoveryMap({
       .catch(() => {
         if (!cancelled)
           setError(
-            "Map unavailable. Use coordinate search and the charger list.",
+            "Map unavailable. Use your location or enter coordinates to see the list.",
           );
       });
     return () => {
@@ -137,7 +137,8 @@ export default function DiscoveryMap({
     }
   }, [selectedId, chargers, ready]);
   return (
-    <section className="wh-discovery-map">
+    <section className="wh-discovery-map" aria-label="Charger map">
+      {!error && <>
       <button
         type="button"
         className="wh-discovery-area"
@@ -154,15 +155,13 @@ export default function DiscoveryMap({
         className="wh-discovery-canvas"
         aria-label="Approximate charger map"
       />
+      </>}
       {!ready && (
         <p role={error ? "alert" : "status"}>
           {error || "Loading Google Maps…"}
         </p>
       )}
-      <p>
-        Click the map to choose a search area. Charger pins show approximate
-        locations only.
-      </p>
+      {ready && <p>Tap a point or move the map and search this area. Pins show approximate locations.</p>}
     </section>
   );
 }
