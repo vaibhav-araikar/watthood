@@ -1,0 +1,16 @@
+/android/
+/ios/
+/web-build/
+/.expo/
+/node_modules/
+/dist/
+*.aab
+*.apk
+*.apks
+*.ipa
+*.jks
+*.keystore
+*.p8
+*.mobileprovision
+expo-env.d.ts
+credentials.json
