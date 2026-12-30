@@ -5,6 +5,7 @@ export const fixture = {
     import { createRoot } from "react-dom/client";
     import { MemoryRouter, Routes, Route } from "react-router";
     import FoundationPage from "./pages/FoundationPage.jsx";
+    import DriverBookingPage from "./pages/bookings/DriverBookingPage.jsx";
     import DiscoveryPage from "./pages/discovery/DiscoveryPage.jsx";
     import BookingDetailsPage from "./pages/bookings/BookingDetailsPage.jsx";
     import "./styles/global.css";
@@ -13,6 +14,7 @@ export const fixture = {
         <Routes>
           <Route path="/" element={<FoundationPage/>}/>
           <Route path="/discover" element={<DiscoveryPage/>}/>
+          <Route path="/book/:chargerId" element={<DriverBookingPage/>}/>
           <Route path="/bookings/:bookingId" element={<BookingDetailsPage/>}/>
         </Routes>
       </MemoryRouter>
@@ -59,8 +61,31 @@ export const fixture = {
       }
       throw Error();
     }
+    export const loadVehicles = signal => reply("vehicles",[
+      {id:"d".repeat(24),nickname:"Test vehicle",isDefault:true,connectorTypes:["type2"]},
+      {id:"e".repeat(24),nickname:"Other vehicle",connectorTypes:["type1"]},
+    ],signal);
+    const estimate = count => ({energyKWh:7.4*(count*30)/60,electricityPaise:Math.round(7.4*(count*30)/60*850),
+      currency:"INR",totalPaise:null,platformFeePaise:null});
     export function bookingRequest(op, id, signal) {
       lab.calls.push({op});
+      if(op==="details" && id===listing._id) return reply(op,listing,signal);
+      if(op==="availability" && id.id===listing._id && id.vehicleId==="d".repeat(24) && id.connector==="type2") {
+        const slots = [0,1,3].map(i=>new Date(Date.parse(id.startsAt)+i*1800000).toISOString());
+        return reply(op,{slots:lab.empty?[]:slots,slotMinutes:30,availabilityIsAdvisory:true,
+          rate:{powerKW:7.4,pricePerKWhPaise:850},estimatePerSlot:estimate(1),bookingEnabled:lab.enableWrite===true},signal);
+      }
+      if(op==="create") {
+        if(!lab.enableWrite) throw Error();
+        (lab.attempts ||= []).push(id);
+        if(lab.taken) throw Object.assign(Error(),{response:{status:409,data:{code:"SLOT_UNAVAILABLE"}}});
+        if(lab.rejectRate) throw Object.assign(Error(),{response:{status:412}});
+        if(!lab.saved) {lab.saved=JSON.stringify(id);throw Error("Missing response")}
+        if(JSON.stringify(id)!==lab.saved) throw Error();
+        const count=(Date.parse(id.endsAt)-Date.parse(id.startsAt))/1800000;
+        return reply(op,{id:"b".repeat(24),status:"requested",startsAt:id.startsAt,endsAt:id.endsAt,
+          estimate:estimate(count),replayed:true},signal);
+      }
       if (id !== "b".repeat(24)) throw Error();
       const time = offset => new Date(Date.now()+offset).toISOString();
       if (op === "bookingDetails") return reply(op, {id,status:lab.status,startsAt:time(3600000),

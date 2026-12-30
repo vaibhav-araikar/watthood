@@ -1,4 +1,4 @@
-// Run in the disposable Step 355 snapshot only. No credentials or production API.
+// Run in the disposable Step 356 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -225,6 +225,94 @@ async function exercise(call, watch, port) {
     await wait(q(price)+'.value===""');
     await fits();
     console.log("PASS | "+width+"px | map, filters, listing changes and late responses");
+
+    phase = width + " booking vehicle and date";
+    const bookingPath="/book/"+"a".repeat(24);
+    const checkButton=".wh-reserve-check", slot=".wh-reserve-slots button";
+    const duration=".wh-reserve-duration", send=".wh-reserve-submit";
+    const dayControl=".wh-reserve-date", chooseCar=".wh-reserve-flow select";
+    async function selectIndex(selector, index) {
+      await evaluate('(()=>{const el='+q(selector)+';el.selectedIndex='+index+';el.dispatchEvent(new Event("change",{bubbles:true}))})()');
+    }
+    async function tomorrow() {
+      // Choose a full future day even if midnight IST is near.
+      await wait(q(dayControl)+'?.options.length>=4');
+      await selectIndex(dayControl,2);
+    }
+    await visit(bookingPath,q(checkButton));
+    assert.equal(await evaluate(q(chooseCar)+'.value'),"d".repeat(24));
+    await fits();
+    await selectIndex(chooseCar,2);
+    await wait('!'+q(checkButton)+' && document.body.textContent.includes("no matching plug")');
+    await selectIndex(chooseCar,1);
+    await tomorrow();
+    phase = width + " booking stale and empty slots";
+    await evaluate('whLab.hold="availability"');
+    await click(checkButton);
+    await wait('whLab.held && '+q(checkButton+':disabled'));
+    await selectIndex(dayControl,3);
+    await release();
+    assert.equal(await evaluate('!'+q(slot)),true);
+    await evaluate('whLab.empty=true');
+    await click(checkButton);
+    await wait('document.body.textContent.includes("No slots available")');
+    await evaluate('whLab.empty=false');
+    await click(checkButton);
+    await wait(q(slot));
+    await click(slot);
+    await wait(q(duration));
+    assert.equal(await evaluate(q(duration)+'.options.length'),2);
+    assert.equal(await evaluate('!'+q(send)+' && '+callCount("create")+'===0'),true);
+    await selectIndex(duration,1);
+    await wait(q('.wh-reserve-cost')+'?.textContent.includes("62.90")');
+    await fits();
+    phase = width + " booking return and rate change";
+    await evaluate('window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}))');
+    await wait('!'+q(slot)+' && !'+q(duration)+' && '+q(".wh-reserve-alert"));
+    await evaluate('whLab.enableWrite=true;whLab.taken=true');
+    await click(checkButton);
+    await wait(q(slot));
+    await click(slot);
+    await wait(q(send));
+    await click(send);
+    await wait('!'+q(send)+' && '+q(".wh-reserve-alert")+'?.textContent.includes("taken")');
+    await evaluate('whLab.taken=false;whLab.rejectRate=true');
+    await click(checkButton);
+    await wait(q(slot));
+    await click(slot);
+    await wait(q(send));
+    await click(send);
+    await wait('!'+q(send)+' && '+q(".wh-reserve-alert")+'?.textContent.includes("rate")');
+    phase = width + " booking same request retry";
+    await visit(bookingPath,q(checkButton));
+    await tomorrow();
+    await evaluate("whLab.enableWrite=true");
+    await click(checkButton);
+    await wait(q(slot));
+    await click(".wh-reserve-slots button:last-child");
+    await wait(q(send));
+    assert.equal(await evaluate(q(duration)+".options.length"),1);
+    await click(slot);
+    await wait(q(duration)+".options.length===2");
+    await selectIndex(duration,1);
+    await wait(q('.wh-reserve-cost')+'?.textContent.includes("62.90")');
+    assert.equal(await evaluate('Array.from(document.querySelectorAll(".wh-reserve select,.wh-reserve button")).every(el=>el.getBoundingClientRect().height>=44)'),true);
+    await evaluate('whLab.hold="create"');
+    await click(send);
+    await wait(button("Retry same request"));
+    assert.equal(await evaluate(q(dayControl)+'.disabled && whLab.attempts.length===1'),true);
+    await evaluate('window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}))');
+    await wait(button("Retry same request"));
+    await evaluate(q(send)+'.click();'+q(send)+'.click()');
+    await wait("whLab.held && "+q(send+":disabled"));
+    assert.equal(await evaluate("whLab.attempts.length===2 && whLab.attempts.every(b=>JSON.stringify(b)===whLab.saved && b.reviewed.pricePerKWhPaise===850 && b.reviewed.powerKW===7.4)"),true);
+    await evaluate("whLab.held.release()");
+    await wait(q(".wh-reserve-success")+'?.textContent.includes("Waiting for host approval")');
+    assert.equal(await evaluate(q(".wh-reserve-success a")+'.getAttribute("href")'),"/bookings/"+"b".repeat(24));
+    assert.equal(await evaluate('!'+q(send)+' && '+callCount("create")+'===2'),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | booking, slot gaps, disabled submission, rate change and same-key retry");
 
     phase = width + " location reveal";
     const reveal = button("Reveal location");

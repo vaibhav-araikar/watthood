@@ -9,7 +9,7 @@ import Vehicle from '../models/vehicle.model.js';
 import AuthSession from '../models/authSession.model.js';
 import {bookingSlots,validRequestWindow,withinOperatingHours,requestDeadline,eligibleForScheduledBooking,compatibleVehicle} from '../utils/booking.js';
 import {estimateElectricity} from '../utils/bookingAvailability.js';
-import {parseReservation,sameReservation,bookingError,hasUniqueIndex} from '../utils/bookingReservation.js';
+import {parseReservation,sameReservation,rateMatches,bookingError,hasUniqueIndex} from '../utils/bookingReservation.js';
 
 // Internal engine only. Do not mount a write route until lifecycle and suspension handling are complete.
 export async function verifyReservationIndexes(){
@@ -39,6 +39,7 @@ export async function reserveBooking(auth,body){
       const host=charger&&await Host.findById(charger.hostId).session(session).lean();
       const owner=host&&await User.findById(host.userId).session(session).lean();
       if(!eligibleForScheduledBooking({charger,host,owner,driver})) throw bookingError(409,'Charger unavailable');
+      if(!rateMatches(charger,input)) throw bookingError(412,'Charger rate changed');
       const vehicle=await Vehicle.findById(input.vehicleId).session(session).lean();
       if(!compatibleVehicle(vehicle,driver._id,charger,input.connector)||!withinOperatingHours(input.startsAt,input.endsAt,charger.configuration)) throw bookingError(400,'Vehicle or interval unavailable');
       await lock(User,{_id:owner._id,accountStatus:'active',role:'verified_host'},session);
@@ -46,7 +47,9 @@ export async function reserveBooking(auth,body){
       await lock(Charger,{_id:charger._id,status:'approved',availabilityStatus:'available',acceptScheduledBookings:true,archivedAt:null},session);
       await lock(Vehicle,{_id:vehicle._id,userId:driver._id,archivedAt:null},session);
       const slots=bookingSlots(input.startsAt,input.endsAt);
-      if(await BookingSlot.exists({chargerId:charger._id,startsAt:{$in:slots}}).session(session)) throw bookingError(409,'Slots unavailable');
+      if(await BookingSlot.exists({chargerId:charger._id,startsAt:{$in:slots}}).session(session)) {
+        throw Object.assign(bookingError(409,'Slots unavailable'),{code:'SLOT_UNAVAILABLE'});
+      }
       const [booking]=await Booking.create([{driverId:driver._id,hostId:host._id,chargerId:charger._id,vehicleId:vehicle._id,connector:input.connector,startsAt:input.startsAt,endsAt:input.endsAt,responseDeadline:requestDeadline(input.startsAt,now),idempotencyKey:input.idempotencyKey,powerKW:charger.powerKW,pricePerKWhPaise:charger.pricePerKWhPaise}],{session});
       await BookingSlot.insertMany(slots.map(startsAt=>({bookingId:booking._id,chargerId:charger._id,startsAt})),{session,ordered:true});
       await enqueueBookingNotification(booking, 'requested', 0, session);

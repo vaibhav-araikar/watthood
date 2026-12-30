@@ -34,7 +34,9 @@ router.get('/chargers/:id/availability', authenticate, requireVerifiedAccount, r
     if(!compatibleVehicle(vehicle,req.user._id,charger,query.connector)) return res.status(400).json({success:false,message:'Vehicle or connector not eligible'});
     const heldSlots=await BookingSlot.find({chargerId:charger._id,startsAt:{$gte:query.startsAt,$lt:query.endsAt}}).select('startsAt -_id').lean();
     const slots=availableSlots({...query,configuration:charger.configuration,heldSlots,now});
-    res.json({success:true,data:{slots,slotMinutes:30,estimatePerSlot:estimateElectricity(charger.powerKW,charger.pricePerKWhPaise,30),bookingEnabled:bookingApiEnabled(process.env,mongoose.connection.name),availabilityIsAdvisory:true}});
+    res.json({success:true,data:{slots,slotMinutes:30,
+      rate:{powerKW:charger.powerKW,pricePerKWhPaise:charger.pricePerKWhPaise},
+      estimatePerSlot:estimateElectricity(charger.powerKW,charger.pricePerKWhPaise,30),bookingEnabled:bookingApiEnabled(process.env,mongoose.connection.name),availabilityIsAdvisory:true}});
   }catch(error){next(error);}
 });
 // Write and detail routes remain restricted to dedicated integration databases.
@@ -58,7 +60,15 @@ router.get('/',gate,...account,chargerReadLimiter,async(req,res,next)=>{
   }catch(error){next(error);}
 });
 router.post('/',gate,...account,writeLimiter,async(req,res,next)=>{
-  try {const data=await reserveBooking(req.auth,req.body);res.status(data.replayed?200:201).json({success:true,data});}catch(error){next(error);}
+  try {
+    const data=await reserveBooking(req.auth,req.body);
+    res.status(data.replayed?200:201).json({success:true,data});
+  } catch(error) {
+    // Only an occupied slot has this outcome. Other conflicts may need a same-key retry.
+    if(error?.status===409 && error.code==='SLOT_UNAVAILABLE')
+      return res.status(409).json({success:false,code:'SLOT_UNAVAILABLE',message:'Time no longer available'});
+    next(error);
+  }
 });
 const locationLimiter=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>String(req.auth.userId)});
 router.get('/:id/location',gate,...account,locationLimiter,async(req,res,next)=>{
