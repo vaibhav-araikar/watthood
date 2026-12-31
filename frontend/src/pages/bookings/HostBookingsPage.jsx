@@ -106,7 +106,7 @@ function Dashboard({ focus }) {
           </details>
           {['confirmed', 'in_progress', 'completed'].includes(row.status) && !saving &&
             <Link className="wh-host-session" to={'/host/bookings/' + row.id + '/charging'}>
-              {import.meta.env.DEV && import.meta.env.VITE_BOOKING_CONTACT === 'true'
+              {row.status === 'completed' ? 'View session receipt' : import.meta.env.DEV && import.meta.env.VITE_BOOKING_CONTACT === 'true'
                 ? 'Charging & private contact' : 'Manage charging session'}<ArrowRight size={17} aria-hidden />
             </Link>}
           {['requested', 'confirmed'].includes(row.status) &&

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { ArrowLeft, BatteryCharging, Camera, Clock3, RefreshCw, Zap } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { ArrowLeft, BatteryCharging, Camera, Clock3, ReceiptText, Download, RefreshCw, Zap } from 'lucide-react';
 import useAuth from '../../hooks/useAuth.js';
 import { chargingRequest } from '../../utils/authStore.js';
 import { uploadKind, validHostToken, validMeterFile } from '../../utils/hostCharging.js';
 import { createChargingFlow } from '../../utils/chargingFlow.js';
 import { checkReading, energy, elapsed, rupees } from '../../utils/chargingView.js';
+import { filterSuffix } from '../../utils/bookingJourney.js';
+import { sessionReceipt } from '../../utils/sessionReceipt.js';
 import BookingContact from './BookingContact.jsx';
 import './DriverChargingPage.css';
 
@@ -29,6 +31,7 @@ export default function ChargingPanel({ role }) {
 }
 
 function Session({ role, bookingId }) {
+  const [params] = useSearchParams();
   const flow = useRef(null);
   const camera = useRef(null);
   const picker = useRef(null);
@@ -81,7 +84,7 @@ function Session({ role, bookingId }) {
   const contact = data && !data.closed && !['awaiting_final_verification','disputed'].includes(s?.status);
   return <main className={'wh-charge' + (host ? ' wh-host-charge' : '')}>
     <header>
-      <Link to={host ? '/host/bookings' : '/bookings/' + bookingId}>
+      <Link to={host ? '/host/bookings' : '/bookings/' + bookingId + filterSuffix(params.get('status'))}>
         <ArrowLeft size={16} aria-hidden />{host ? 'Host bookings' : 'Booking details'}
       </Link>
       <button disabled={busy} className="wh-charge-refresh" onClick={refresh}><RefreshCw size={16} aria-hidden />Refresh</button>
@@ -95,7 +98,7 @@ function Session({ role, bookingId }) {
     {error && <div role="alert" className="wh-charge-error"><p>{error}</p><button onClick={refresh}>Retry refresh</button></div>}
     {data?.closed && <p className="wh-charge-card">Charging is closed for this booking.</p>}
     {data && !data.closed && <>
-      <Summary data={data} />
+      <Summary data={data} receipt={phase === 'ready' ? sessionReceipt(data,bookingId) : null} />
       <Actions data={data} host={host} flow={flow} busy={busy} run={run} kind={kind}
         choose={choose} file={selection?.binding === binding ? selection?.file : null} />
       {import.meta.env.DEV && import.meta.env.VITE_BOOKING_CONTACT === 'true' && contact &&
@@ -106,7 +109,38 @@ function Session({ role, bookingId }) {
   </main>;
 }
 
-function Summary({ data }) {
+function Receipt({ receipt }) {
+  const [error,setError] = useState(false);
+  function download() {
+    setError(false);
+    let url, link;
+    try {
+      link = document.createElement('a');
+      if (!('download' in link)) throw Error();
+      url = URL.createObjectURL(new Blob([receipt.text],{type:'text/plain;charset=utf-8'}));
+      link.href = url;
+      link.download = receipt.filename;
+      document.body.appendChild(link);
+      link.click();
+    } catch { setError(true); }
+    finally {
+      link?.remove();
+      if (url) setTimeout(() => URL.revokeObjectURL(url),30000);
+    }
+  }
+  return <div className="wh-receipt">
+    <h3><ReceiptText size={20} aria-hidden />Session receipt</h3>
+    <dl className="wh-charge-bill">
+      {receipt.rows.slice(0,3).map(([label,value]) =>
+        <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
+    </dl>
+    <p>{receipt.note}</p>
+    <button onClick={download}><Download size={17} aria-hidden />Download receipt (.txt)</button>
+    {error && <p role="alert">Could not start the download. You can still review the readings above.</p>}
+  </div>;
+}
+
+function Summary({ data, receipt }) {
   const { session:s, summary:m } = data;
   const [step,title] = stages[s?.status] || [0,'Waiting for check-in'];
   return <>
@@ -131,6 +165,7 @@ function Summary({ data }) {
         </dl>
         {!m.final && <p className="wh-charge-caption">Only verified readings count. Refresh to check for updates.</p>}
       </> : s && <p>{s.powerKW} kW · {rupees(s.pricePerKWhPaise)}/kWh</p>}
+      {receipt && <Receipt receipt={receipt} />}
     </section>
   </>;
 }

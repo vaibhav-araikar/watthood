@@ -12,6 +12,7 @@ export const fixture = {
     import FoundationPage from "./pages/FoundationPage.jsx";
     import DriverBookingPage from "./pages/bookings/DriverBookingPage.jsx";
     import DiscoveryPage from "./pages/discovery/DiscoveryPage.jsx";
+    import MyBookingsPage from "./pages/bookings/MyBookingsPage.jsx";
     import BookingDetailsPage from "./pages/bookings/BookingDetailsPage.jsx";
     import "./styles/global.css";
     const fleet = ["approved","pending_review","approved"].map((status,index) => ({
@@ -31,6 +32,7 @@ export const fixture = {
           <Route path="/" element={<FoundationPage/>}/>
           <Route path="/discover" element={<DiscoveryPage/>}/>
           <Route path="/book/:chargerId" element={<DriverBookingPage/>}/>
+          <Route path="/bookings" element={<MyBookingsPage/>}/>
           <Route path="/bookings/:bookingId" element={<BookingDetailsPage/>}/>
         </Routes>
       </MemoryRouter>
@@ -45,6 +47,9 @@ export const fixture = {
     }
     if(window.location.pathname==='/host/bookings' && window.location.search!=='?denied'){
       return {user:{id:'test-host',role:'verified_host'},isVerified:true,sessionGeneration:1};
+    }
+    if (window.location.pathname.startsWith('/bookings')) {
+      return {user:{id:'test-driver',role:'driver'},isVerified:true,sessionGeneration:1};
     }
     return {user:{id:'test-driver'}};
   }`,
@@ -108,6 +113,20 @@ export const fixture = {
       pricePerKWhPaise:850,currency:"INR",phone:"private-value",address:"private-value"};
     export function bookingRequest(op, id, signal) {
       lab.calls.push({op});
+      if(op==="history" && id.as==="driver"){
+        if (id.limit!==20 || lab.failList) throw Error("driver history");
+        const complete = {...hostRow,id:"c".repeat(24),status:"completed",startsAt:later(-120),endsAt:later(-60)};
+        const rows = [{...hostRow,status:lab.status,revision:1},complete];
+        const matches = rows.filter(row=>!id.status || row.status===id.status);
+        return reply(op,{bookings:matches,nextCursor:null},signal);
+      }
+      if(op==="cancel"){
+        if(id.id!==hostRow.id || id.revision!==1 || lab.conflict || lab.status!=="confirmed") {
+          throw Object.assign(Error(),{response:{status:409}});
+        }
+        lab.status="cancelled";
+        return reply(op,{id:id.id,revision:2,status:lab.status},signal);
+      }
       if(op==="history"){
         if(id.as!=="host" || lab.failList) throw Error("history");
         const bookings=!id.status||id.status===hostRow.status?[{...hostRow}]:[];
@@ -138,10 +157,13 @@ export const fixture = {
         return reply(op,{id:"b".repeat(24),status:"requested",startsAt:id.startsAt,endsAt:id.endsAt,
           estimate:estimate(count),replayed:true},signal);
       }
+      if (op==="bookingDetails" && id==="c".repeat(24)) {
+        return reply(op,{...hostRow,id,status:"completed",startsAt:later(-120),endsAt:later(-60)},signal);
+      }
       if (id !== "b".repeat(24)) throw Error();
       const time = offset => new Date(Date.now()+offset).toISOString();
-      if (op === "bookingDetails") return reply(op, {id,status:lab.status,startsAt:time(3600000),
-        endsAt:time(7200000),revision:1,responseDeadline:time(1800000),pricePerKWhPaise:850}, signal);
+      if (op === "bookingDetails") return reply(op, {...hostRow,id,status:lab.status,startsAt:time(3600000),
+        endsAt:time(7200000),revision:lab.status==="cancelled"?2:1,responseDeadline:time(1800000),pricePerKWhPaise:850}, signal);
       if (op === "location") return reply(op, {
         address:{addressLine1:"Example test gate",city:"Mumbai",state:"Maharashtra",postalCode:"400001",country:"India"},
         location:{type:"Point",coordinates:[72.88123,19.01432]},

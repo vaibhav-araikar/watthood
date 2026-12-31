@@ -1,4 +1,4 @@
-// Run in the disposable Step 358 snapshot only. No credentials or production API.
+// Run in the disposable Step 359 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -422,6 +422,7 @@ async function exercise(call, watch, port) {
     assert.equal(await evaluate(q(".wh-charge-reading canvas")+".width"),560);
     await confirmAction(".wh-charge-reading .wh-charge-buttons button");
     await wait(q(".wh-charge-complete")+' && '+amount+'?.textContent==="₹53.13"');
+    assert.equal(await evaluate("!!"+q(".wh-receipt")),false);
     await confirmAction(".wh-charge-complete");
     await wait(q(".wh-charge-hero h2")+'?.textContent.includes("Session complete")');
     assert.equal(await evaluate(amount+'.textContent'),"₹53.13");
@@ -429,6 +430,66 @@ async function exercise(call, watch, port) {
     await fits();
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | charging start, stop, photo integrity, meter and subtotal");
+
+    phase = width + " completed session receipt";
+    await wait(q(".wh-receipt button"));
+    assert.equal(await evaluate(q(".wh-receipt")+'.textContent.includes("BBBBBBBB")'),true);
+    // Capture the generated Blob in this disposable page. Never write a user download.
+    await evaluate(`(()=>{
+      URL.createObjectURL=(blob)=>{whLab.receipt=blob;return "blob:sample"};
+      HTMLAnchorElement.prototype.click=function(){whLab.filename=this.download};
+    })()`);
+    await click(".wh-receipt button");
+    assert.equal(await evaluate("whLab.filename"),"WattHood-BBBBBBBB.txt");
+    const receiptText=await evaluate("whLab.receipt.text()");
+    assert.ok(receiptText.includes("6.250 kWh") && receiptText.includes("₹53.13"));
+    assert.ok(!receiptText.includes("b".repeat(24)) && !receiptText.includes("private-value"));
+    await fits();
+
+    phase = width + " driver history";
+    const pickStatus=".wh-trip-tools select", openCard=".wh-trip-open";
+    await visit("/bookings",q(".wh-history-confirmed")+" && "+q(".wh-history-completed"));
+    assert.equal(await evaluate('document.body.textContent.includes("private-value")'),false);
+    await fits();
+    await evaluate('whLab.hold="history"');
+    await selectIndex(pickStatus,1);
+    await wait("whLab.held");
+    await selectIndex(pickStatus,2);
+    await wait(q(".wh-history-confirmed")+" && !"+q(".wh-history-completed"));
+    await release();
+    assert.equal(await evaluate(q(openCard)+'.getAttribute("href")'),"/bookings/"+"b".repeat(24)+"?status=confirmed");
+    await click(openCard);
+    await wait(q(".wh-details .wh-history-confirmed"));
+    await click(".wh-details nav a");
+    await wait(q(openCard)+" && "+q(pickStatus)+'.value==="confirmed"');
+    await selectIndex(pickStatus,1);
+    await wait(q(".wh-trip-empty button"));
+    await click(".wh-trip-empty button");
+    await wait(q(".wh-history-completed"));
+    await click(openCard);
+    const reviewCancel=button("Cancel booking"), submitCancel=button("Confirm cancellation");
+    await wait(reviewCancel);
+    await evaluate(button("Reveal location")+".click()");
+    await wait(address);
+    await evaluate(reviewCancel+".click()");
+    await wait(submitCancel+" && !"+address);
+    await fits();
+    await evaluate(button("Keep booking")+".click()");
+    await wait(reviewCancel);
+    assert.equal(await evaluate(callCount("cancel")),0);
+    phase = width + " cancel once after review";
+    await evaluate('whLab.hold="cancel";'+reviewCancel+".click()");
+    await wait(submitCancel);
+    await evaluate('(()=>{const b='+submitCancel+';b.click();b.click()})()');
+    await wait('whLab.held && '+callCount("cancel")+'===1 && '+q(".wh-trip-refresh")+'.disabled');
+    await evaluate('for(const t of ["pagehide","pageshow"])window.dispatchEvent(new PageTransitionEvent(t,{persisted:true}))');
+    assert.equal(await evaluate("whLab.held.signal.aborted"),false);
+    await evaluate("whLab.held.release()");
+    await wait(q(".wh-history-cancelled")+" && "+q(".wh-trip-success"));
+    assert.equal(await evaluate(callCount("cancel")+"===1 && !"+address+" && !"+button("Reveal location")+" && !"+q(".wh-trip-session")),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | driver history, filter return, cancellation once and verified receipt");
 
     phase = width + " location reveal";
     const reveal = button("Reveal location");

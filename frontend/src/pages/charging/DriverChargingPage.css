@@ -86,3 +86,9 @@
   .wh-charge-values { gap: 8px; }
   .wh-charge-bill { font-size: .8rem; }
 }
+
+.wh-charge .wh-receipt { border-top:1px dashed #476355; margin-top:18px; padding-top:14px; }
+.wh-charge .wh-receipt h3 { font-size:1rem; display:flex; align-items:center; gap:9px; }
+.wh-charge .wh-receipt p { color:var(--dim); font-size:.83rem; margin-block:12px; }
+.wh-charge .wh-receipt button { width:100%; }
+.wh-charge .wh-receipt [role="alert"] { color:#ffbdb5; }
