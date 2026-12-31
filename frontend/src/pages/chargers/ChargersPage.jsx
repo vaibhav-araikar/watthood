@@ -24,7 +24,6 @@ import { chargerRequest } from "../../utils/authStore.js";
 import { getChargerError } from "../../services/charger.service.js";
 
 import {
-  CONNECTORS,
   STATUS_LABELS,
   AVAILABILITY_LABELS,
   createChargerForm,
@@ -37,6 +36,7 @@ import ChargerEvidence from "../../components/chargers/ChargerEvidence.jsx";
 import ChargerLocationMap from "../../components/chargers/ChargerLocationMap.jsx";
 import ChargerLocationPicker from "../../components/chargers/ChargerLocationPicker.jsx";
 
+import ChargerList from "./ChargerList.jsx";
 import "./ChargersPage.css";
 
 // Manage charging equipment for an approved host
@@ -496,6 +496,7 @@ const ChargerWorkspace = () => {
 
         {mode === "list" && (
           <div className="wh-ch-actions">
+            {!busy && <Link className="wh-ch-button" to="/host/bookings">Manage bookings</Link>}
             <button
               type="button"
               className="wh-ch-button"
@@ -545,26 +546,6 @@ const ChargerWorkspace = () => {
         </p>
       ) : mode === "list" ? (
         <>
-          <div className="wh-ch-stats">
-            {[
-              ["Registered", chargers.length],
-              [
-                "Approved",
-                chargers.filter((item) => item.status === "approved").length,
-              ],
-              [
-                "Pending review",
-                chargers.filter((item) => item.status === "pending_review")
-                  .length,
-              ],
-            ].map(([label, count]) => (
-              <div className="wh-ch-stat" key={label}>
-                <span>{label}</span>
-                <strong>{count}</strong>
-              </div>
-            ))}
-          </div>
-
           {chargers.length === 0 && !error ? (
             <div className="wh-ch-empty">
               <BatteryCharging size={44} />
@@ -587,66 +568,11 @@ const ChargerWorkspace = () => {
               </button>
             </div>
           ) : (
-            <div className="wh-ch-cards">
-              {chargers.map((charger) => (
-                <article key={charger.id} className="wh-ch-panel">
-                  <div className="wh-ch-card-heading">
-                    <div className="wh-ch-card-icon">
-                      <BatteryCharging size={25} />
-                    </div>
-
-                    <div className="wh-ch-card-info">
-                      <h3>{charger.name}</h3>
-
-                      <p>
-                        {charger.address.city}, {charger.address.state}
-                      </p>
-                    </div>
-
-                    <span className={`wh-ch-status is-${charger.status}`}>
-                      {STATUS_LABELS[charger.status]}
-                    </span>
-                  </div>
-
-                  <div className="wh-ch-card-metrics">
-                    <span>
-                      {charger.chargingType.toUpperCase()}
-                      {" · "}
-                      {charger.powerKW} kW
-                    </span>
-
-                    <strong>
-                      {formatChargerPrice(charger.pricePerKWhPaise)}
-                    </strong>
-                  </div>
-
-                  <p className="wh-ch-hint">
-                    {charger.connectorTypes
-                      .map((type) => CONNECTORS[type] ?? type)
-                      .join(", ")}
-                  </p>
-
-                  <div className="wh-ch-card-footer">
-                    <span className="wh-ch-hint">
-                      {AVAILABILITY_LABELS[charger.availabilityStatus]}
-                    </span>
-
-                    <button
-                      type="button"
-                      className="wh-ch-button"
-                      disabled={busy}
-                      onClick={() =>
-                        runAction((signal) => openCharger(charger.id, signal))
-                      }
-                    >
-                      {charger.status === "draft"
-                        ? "Continue setup"
-                        : "View charger"}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <ChargerList
+              chargers={chargers}
+              busy={busy}
+              onOpen={(id) => runAction((signal) => openCharger(id, signal))}
+            />
           )}
         </>
       ) : mode === "edit" ? (
@@ -907,7 +833,7 @@ const ChargerWorkspace = () => {
 
 // Restrict charger management to verified host accounts
 const ChargersPage = () => {
-  const { user, isVerified } = useAuth();
+  const { user, isVerified, sessionGeneration } = useAuth();
 
   if (!isVerified || user?.role !== "verified_host") {
     return (
@@ -930,7 +856,7 @@ const ChargersPage = () => {
     );
   }
 
-  return <ChargerWorkspace key={user.id} />;
+  return <ChargerWorkspace key={[user.id, sessionGeneration].join(":")} />;
 };
 
 export default ChargersPage;

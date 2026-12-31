@@ -4,14 +4,25 @@ export const fixture = {
   "main.jsx": `
     import { createRoot } from "react-dom/client";
     import { MemoryRouter, Routes, Route } from "react-router";
+    import HostBookingsPage from "./pages/bookings/HostBookingsPage.jsx";
+    import ChargerList from "./pages/chargers/ChargerList.jsx";
     import FoundationPage from "./pages/FoundationPage.jsx";
     import DriverBookingPage from "./pages/bookings/DriverBookingPage.jsx";
     import DiscoveryPage from "./pages/discovery/DiscoveryPage.jsx";
     import BookingDetailsPage from "./pages/bookings/BookingDetailsPage.jsx";
     import "./styles/global.css";
+    const fleet = ["approved","pending_review","approved"].map((status,index) => ({
+      id: "abc"[index].repeat(24), status, name:["North bay","West bay","South bay"][index],
+      address:{city:"Mumbai",state:"Maharashtra"},connectorTypes:["type2"],chargingType:"ac",
+      powerKW:7.4, pricePerKWhPaise:850, availabilityStatus:index===2?"offline":"available"
+    }));
     createRoot(document.getElementById("root")).render(
-      <MemoryRouter initialEntries={[window.location.pathname]}>
+      <MemoryRouter initialEntries={[window.location.pathname+window.location.search]}>
         <Routes>
+          <Route path="/host/bookings" element={<HostBookingsPage/>}/>
+          <Route path="/account/chargers" element={<main className="wh-chargers-page">
+            <ChargerList chargers={fleet} onOpen={(id)=>{window.whLab.opened=id;}}/>
+          </main>}/>
           <Route path="/" element={<FoundationPage/>}/>
           <Route path="/discover" element={<DiscoveryPage/>}/>
           <Route path="/book/:chargerId" element={<DriverBookingPage/>}/>
@@ -21,7 +32,12 @@ export const fixture = {
     );
   `,
   "components/account/FoundationAccountNav.jsx": "export default function Account(){ return null; }",
-  "hooks/useAuth.js": `export default function useAuth(){return {user:{id:'test-driver'}}}`,
+  "hooks/useAuth.js": `export default function useAuth(){
+    if(window.location.pathname==='/host/bookings' && window.location.search!=='?denied'){
+      return {user:{id:'test-host',role:'verified_host'},isVerified:true,sessionGeneration:1};
+    }
+    return {user:{id:'test-driver'}};
+  }`,
   "utils/authStore.js": `
     const listing = {
       _id: "a".repeat(24), chargingType: "ac", connectorTypes: ["type2"],
@@ -67,8 +83,25 @@ export const fixture = {
     ],signal);
     const estimate = count => ({energyKWh:7.4*(count*30)/60,electricityPaise:Math.round(7.4*(count*30)/60*850),
       currency:"INR",totalPaise:null,platformFeePaise:null});
+    const later = mins => new Date(Date.now()+mins*60000).toISOString();
+    const hostRow = {id:"b".repeat(24),chargerId:listing._id,revision:3,connector:"type2",powerKW:7.4,
+      status:"requested",startsAt:later(90),endsAt:later(120),responseDeadline:later(15),
+      pricePerKWhPaise:850,currency:"INR",phone:"private-value",address:"private-value"};
     export function bookingRequest(op, id, signal) {
       lab.calls.push({op});
+      if(op==="history"){
+        if(id.as!=="host" || lab.failList) throw Error("history");
+        const bookings=!id.status||id.status===hostRow.status?[{...hostRow}]:[];
+        return reply(op,{bookings,nextCursor:null},signal);
+      }
+      if(op==="hostAction"){
+        if(lab.conflict || id.id!==hostRow.id || id.revision!==hostRow.revision) {
+          throw Object.assign(Error(),{response:{status:409}});
+        }
+        hostRow.status={accept:"confirmed",reject:"rejected",cancel:"cancelled"}[id.action];
+        hostRow.revision++;
+        return reply(op,{id:hostRow.id,status:hostRow.status,revision:hostRow.revision},signal);
+      }
       if(op==="details" && id===listing._id) return reply(op,listing,signal);
       if(op==="availability" && id.id===listing._id && id.vehicleId==="d".repeat(24) && id.connector==="type2") {
         const slots = [0,1,3].map(i=>new Date(Date.parse(id.startsAt)+i*1800000).toISOString());

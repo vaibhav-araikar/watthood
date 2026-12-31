@@ -658,3 +658,55 @@
     transition: none !important;
   }
 }
+
+.wh-chargers-page :is(.wh-ch-button,.wh-ch-ref summary,.wh-ch-filters select) {
+  min-height: 44px;
+  cursor: pointer;
+}
+.wh-chargers-page button.wh-ch-stat {
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: #fff;
+  cursor: pointer;
+}
+.wh-chargers-page .wh-ch-stat[aria-pressed="true"] {
+  border-color: #38e88a;
+  background: #173927;
+}
+.wh-chargers-page :is(.wh-ch-stat,.wh-ch-ref summary,.wh-ch-filters select):focus-visible {
+  outline: 2px solid #92f5bc;
+  outline-offset: 3px;
+}
+.wh-ch-filters {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #afc4b8;
+  font-size: 14px;
+}
+.wh-ch-filters select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid #2b4034;
+  color: #fff;
+  background: #19271f;
+  font-size: 16px;
+}
+.wh-ch-ref { color: #afc4b8; font-size: 13px; overflow-wrap: anywhere; }
+.wh-ch-ref summary { padding: 12px 0; }
+.wh-ch-cards .wh-ch-card-info { flex: 1 1 135px; }
+@media (max-width: 540px) {
+  .wh-ch-filters select, .wh-ch-header .wh-ch-actions { width: 100%; }
+  .wh-ch-header .wh-ch-button { flex: 1 1 auto; }
+  .wh-ch-header .wh-ch-button:first-child:is(a) { flex-basis: 100%; }
+  .wh-ch-stat span { font-size: 12px; }
+  .wh-ch-card-metrics, .wh-ch-card-footer { flex-wrap: wrap; }
+}

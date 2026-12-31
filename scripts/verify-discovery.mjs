@@ -1,4 +1,4 @@
-// Run in the disposable Step 356 snapshot only. No credentials or production API.
+// Run in the disposable Step 357 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -313,6 +313,67 @@ async function exercise(call, watch, port) {
     await fits();
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | booking, slot gaps, disabled submission, rate change and same-key retry");
+
+    phase = width + " host access and charger filters";
+    await visit("/host/bookings?denied", 'document.body.textContent.includes("Host access required")');
+    assert.equal(await evaluate(callCount("history")),0);
+    await visit("/account/chargers",q(".wh-ch-cards article"));
+    await click(".wh-ch-stats button:nth-child(2)");
+    await wait('document.querySelectorAll(".wh-ch-cards article").length===2');
+    await selectIndex(".wh-ch-filters select",8);
+    await wait('document.querySelectorAll(".wh-ch-cards article").length===1 && '+
+      q(".wh-ch-cards")+'.textContent.includes("South bay")');
+    await click(".wh-ch-card-footer button");
+    await wait('whLab.opened==="c".repeat(24)');
+    await fits();
+
+    phase = width + " host confirmation and resume";
+    const accept = ".wh-host-accept", confirmHost = ".wh-host-confirm";
+    await visit("/host/bookings",q(accept));
+    assert.equal(await evaluate('document.body.textContent.includes("private-value")'),false);
+    assert.equal(await evaluate(q(accept)+'.getBoundingClientRect().height>=44'),true);
+    await fits();
+    await click(accept);
+    await wait(q(confirmHost));
+    await fits();
+    await click(".wh-host-back");
+    await wait(q(accept));
+    assert.equal(await evaluate(callCount("hostAction")),0);
+    await click(".wh-host-reject");
+    await wait(q(confirmHost));
+    await evaluate('for(const t of ["pagehide","pageshow"])window.dispatchEvent(new PageTransitionEvent(t,{persisted:true}))');
+    await wait(q(accept)+' && !'+q(confirmHost)+' && '+callCount("history")+'===2');
+    await evaluate('whLab.conflict=true');
+    await click(accept);
+    await wait(q(confirmHost));
+    await click(confirmHost);
+    await wait(q(".wh-history-error")+'?.textContent.includes("Booking changed")');
+    await evaluate('whLab.conflict=false');
+    await click(".wh-history-error button");
+    await wait(q(accept));
+    phase = width + " slow host action and list retry";
+    await evaluate('whLab.hold="hostAction"');
+    await click(accept);
+    await wait(q(confirmHost));
+    await evaluate('(()=>{const b='+q(confirmHost)+';b.click();b.click()})()');
+    await wait('whLab.held && '+q(".wh-host-refresh")+'.disabled && '+q(".wh-host-bookings select")+'.disabled');
+    assert.equal(await evaluate(callCount("hostAction")),2);
+    await evaluate('whLab.failList=true;whLab.held.release()');
+    await wait(q(".wh-host-success")+'?.textContent.includes("accepted") && '+q(".wh-history-error"));
+    await fits();
+    await evaluate("whLab.failList=false");
+    await click(".wh-history-error button");
+    await wait(q(".wh-host-empty"));
+    await selectIndex(".wh-host-bookings select",2);
+    await wait(q(".wh-history-confirmed")+" && "+q(".wh-host-session"));
+    await click(".wh-host-cancel");
+    await wait(q(confirmHost));
+    await fits();
+    await click(confirmHost);
+    await wait(q(".wh-host-success")+'?.textContent.includes("cancelled") && '+q(".wh-host-empty"));
+    assert.equal(await evaluate(callCount("hostAction")),3);
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | host filters, resume, conflict, guarded approval and cancellation");
 
     phase = width + " location reveal";
     const reveal = button("Reveal location");
