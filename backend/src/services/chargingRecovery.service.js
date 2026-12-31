@@ -1,3 +1,4 @@
+import {stoppedMeter} from '../utils/chargingReadout.js';
 import mongoose from 'mongoose';
 import Booking from '../models/booking.model.js';
 import ChargingSession from '../models/chargingSession.model.js';
@@ -43,8 +44,9 @@ export async function getChargingRecovery(auth,bookingId){
   const vehicle=await Vehicle.findById(booking.vehicleId).session(session).lean();
   const eligible=eligibleForSessionStart({booking,host,owner,driver,charger,vehicle,now});
   const authorization=charging&&await ChargingAuthorization.findById(charging._id).select('expiresAt attempts issues consumedAt sessionRevision').session(session).lean();
-  const readings=charging?await MeterReading.find({sessionId:charging._id,chargerId:booking.chargerId,submittedBy:host?.userId}).select('readingType readingWh recordedAt verificationStatus').limit(31).session(session).lean():[];
+  const readings=charging?await MeterReading.find({sessionId:charging._id,chargerId:booking.chargerId,submittedBy:host?.userId}).select('readingType readingWh recordedAt verificationStatus sessionId chargerId submittedBy verifiedBy verifiedAt source').limit(31).session(session).lean():[];
   const hints=recoveryHints({charging,booking,role,eligible,authorization,readings,now:+now});
-  return {booking:{id:String(booking._id),status:booking.status,revision:booking.revision,startsAt:booking.startsAt,endsAt:booking.endsAt},role,session:charging?publicSession(charging):null,...hints};
+  const meter=stoppedMeter(charging,booking,host?.userId,readings,now);
+  return {booking:{id:String(booking._id),status:booking.status,revision:booking.revision,startsAt:booking.startsAt,endsAt:booking.endsAt},role,session:charging?publicSession(charging):null,...hints,...(meter?{meter}:{})};
  },{readConcern:{level:'snapshot'}});
 }

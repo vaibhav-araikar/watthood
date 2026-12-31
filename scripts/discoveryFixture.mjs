@@ -1,9 +1,12 @@
+import {chargingFixture} from './chargingFixture.mjs';
 // Vite substitutes these modules in the disposable browser test build only.
 // The real pages, hooks within those pages, and map component handle all state.
 export const fixture = {
   "main.jsx": `
     import { createRoot } from "react-dom/client";
     import { MemoryRouter, Routes, Route } from "react-router";
+    import DriverChargingPage from "./pages/charging/DriverChargingPage.jsx";
+    import HostChargingPage from "./pages/charging/HostChargingPage.jsx";
     import HostBookingsPage from "./pages/bookings/HostBookingsPage.jsx";
     import ChargerList from "./pages/chargers/ChargerList.jsx";
     import FoundationPage from "./pages/FoundationPage.jsx";
@@ -19,6 +22,8 @@ export const fixture = {
     createRoot(document.getElementById("root")).render(
       <MemoryRouter initialEntries={[window.location.pathname+window.location.search]}>
         <Routes>
+          <Route path="/bookings/:bookingId/charging" element={<DriverChargingPage/>}/>
+          <Route path="/host/bookings/:bookingId/charging" element={<HostChargingPage/>}/>
           <Route path="/host/bookings" element={<HostBookingsPage/>}/>
           <Route path="/account/chargers" element={<main className="wh-chargers-page">
             <ChargerList chargers={fleet} onOpen={(id)=>{window.whLab.opened=id;}}/>
@@ -31,14 +36,28 @@ export const fixture = {
       </MemoryRouter>
     );
   `,
+  "pages/charging/BookingContact.jsx": "export default function NoLiveContact(){ return null; }",
   "components/account/FoundationAccountNav.jsx": "export default function Account(){ return null; }",
   "hooks/useAuth.js": `export default function useAuth(){
+    if(window.location.pathname.endsWith('/charging')){
+      const host=window.location.pathname.startsWith('/host/');
+      return {user:{id:'sample',role:host?'verified_host':'driver'},isVerified:true,sessionGeneration:1};
+    }
     if(window.location.pathname==='/host/bookings' && window.location.search!=='?denied'){
       return {user:{id:'test-host',role:'verified_host'},isVerified:true,sessionGeneration:1};
     }
     return {user:{id:'test-driver'}};
   }`,
   "utils/authStore.js": `
+    const stage = new URLSearchParams(window.location.search).get('stage')||'ready';
+    const sampleSession = (${chargingFixture.toString()})(stage);
+    export async function chargingRequest(op,args,signal){
+      lab.calls.push({op});
+      const role=window.location.pathname.startsWith('/host/')?'host':'driver';
+      const answer=await sampleSession.api(role,op,args);
+      if(op==='evidence' && lab.badPhoto) answer.digest='0'.repeat(64);
+      return reply(op,answer,signal);
+    }
     const listing = {
       _id: "a".repeat(24), chargingType: "ac", connectorTypes: ["type2"],
       pricePerKWhPaise: 850, currency: "INR", powerKW: 7.4, city: "Mumbai",

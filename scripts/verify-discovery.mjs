@@ -1,4 +1,4 @@
-// Run in the disposable Step 357 snapshot only. No credentials or production API.
+// Run in the disposable Step 358 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -374,6 +374,61 @@ async function exercise(call, watch, port) {
     assert.equal(await evaluate(callCount("hostAction")),3);
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | host filters, resume, conflict, guarded approval and cancellation");
+
+    phase = width + " charging start";
+    const chargingPath = "/bookings/"+"b".repeat(24)+"/charging";
+    const confirmSession = ".wh-charge-confirm";
+    const amount = q(".wh-charge-amount");
+    async function confirmAction(selector) {
+      await click(selector);
+      await wait(q(confirmSession));
+      await fits();
+      await click(confirmSession);
+    }
+    await visit("/host"+chargingPath,q(".wh-charge-start"));
+    await click(".wh-charge-start");
+    await wait(q(confirmSession));
+    await click(".wh-charge-review .wh-charge-secondary");
+    await wait(q(".wh-charge-start"));
+    assert.equal(await evaluate(callCount("start")),0);
+    await confirmAction(".wh-charge-start");
+    await wait(q(".wh-charge-stop")+' && '+amount+'?.textContent==="₹17.85"');
+    await fits();
+    await change("#wh-host-reading","1452.299");
+    await wait(q(".wh-charge-actions form [role=alert]"));
+    assert.equal(await evaluate(q(".wh-charge-submit")+".disabled"),true);
+    phase = width + " stop and recovery";
+    await evaluate('whLab.hold="stop"');
+    await confirmAction(".wh-charge-stop");
+    await wait('whLab.held && '+q(".wh-charge-refresh")+'.disabled');
+    await evaluate('for(const t of ["pagehide","pageshow"])window.dispatchEvent(new PageTransitionEvent(t,{persisted:true}))');
+    assert.equal(await evaluate("whLab.held.signal.aborted"),false);
+    await evaluate("whLab.held.release()");
+    await wait(q(".wh-charge-actions h3")+'?.textContent.includes("final")');
+    assert.equal(await evaluate(callCount("stop")),1);
+    await fits();
+    phase = width + " verified photo and subtotal";
+    await visit(chargingPath+"?stage=review",button("View meter photo"));
+    assert.equal(await evaluate(amount+'.textContent'),"₹17.85");
+    await evaluate('whLab.badPhoto=true;'+button("View meter photo")+'.click()');
+    await wait(q(".wh-charge-error"));
+    assert.equal(await evaluate("!!"+button("Confirm reading")),false);
+    await evaluate('whLab.badPhoto=false');
+    await click(".wh-charge-error button");
+    await wait(button("View meter photo"));
+    await evaluate(button("View meter photo")+".click()");
+    await wait(button("Confirm reading"));
+    await fits();
+    assert.equal(await evaluate(q(".wh-charge-reading canvas")+".width"),560);
+    await confirmAction(".wh-charge-reading .wh-charge-buttons button");
+    await wait(q(".wh-charge-complete")+' && '+amount+'?.textContent==="₹53.13"');
+    await confirmAction(".wh-charge-complete");
+    await wait(q(".wh-charge-hero h2")+'?.textContent.includes("Session complete")');
+    assert.equal(await evaluate(amount+'.textContent'),"₹53.13");
+    assert.equal(await evaluate(callCount("verify")+"===1 && "+callCount("complete")+"===1"),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | charging start, stop, photo integrity, meter and subtotal");
 
     phase = width + " location reveal";
     const reveal = button("Reveal location");
