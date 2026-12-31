@@ -1,3 +1,4 @@
+import { sessionSequence, slotTimes } from './sessionHandoff.js';
 import { chargingError } from './driverCharging.js';
 import { snapshot, withProgress, instruction, matchPhoto, checkResponse } from './chargingView.js';
 
@@ -9,6 +10,7 @@ const success = {
 
 // Reads can be replaced. An in-flight write keeps its lock when the page is hidden.
 export function createChargingFlow({ bookingId, role, request, render, clock = Date.now }) {
+  const sequence = sessionSequence();
   let closed = false, hidden = false, current, writing = false, epoch = 0;
   let state = { phase:'loading', notice:'', data:null, error:'' };
   function show(patch) {
@@ -29,6 +31,8 @@ export function createChargingFlow({ bookingId, role, request, render, clock = D
       const raw = await request('recovery',bookingId,signal);
       if (signal.aborted) return;
       let data = snapshot(raw,role,bookingId);
+      sequence.read(data);
+      if (!data.closed) data.slot = slotTimes(raw.booking);
       const s = data.session;
       if (data.actions.includes('progress')) {
         const progress = await request('progress',{sessionId:s.id,revision:s.revision},signal);
@@ -69,6 +73,7 @@ export function createChargingFlow({ bookingId, role, request, render, clock = D
         return;
       }
       checkResponse(op,args,result,view);
+      sequence.saved(op,result);
       saved = true;
       if (op === 'issue' && at === epoch) {
         secret = { id:args.sessionId, token:result.token, expiresAt:result.expiresAt, revision:result.revision };

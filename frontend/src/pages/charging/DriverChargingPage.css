@@ -92,3 +92,27 @@
 .wh-charge .wh-receipt p { color:var(--dim); font-size:.83rem; margin-block:12px; }
 .wh-charge .wh-receipt button { width:100%; }
 .wh-charge .wh-receipt [role="alert"] { color:#ffbdb5; }
+
+.wh-charge .wh-handoff {
+  background:#10291d;
+  border:1px solid #24573d;
+  border-radius:16px;
+  padding:15px 17px;
+  margin-block:16px;
+}
+.wh-charge .wh-handoff div { color:#79efae; font-weight:750; font-size:.78rem; letter-spacing:.03em; }
+.wh-charge .wh-handoff .wh-handoff-slot { font-size:.84rem; margin-top:4px; font-variant-numeric:tabular-nums; }
+.wh-charge .wh-handoff p[role=status] { font-weight:650; color:#f3fff7; margin-top:6px; }
+.wh-charge-secret code { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.wh-charge-secret code span {
+  display:block;
+  padding:7px 0;
+  background:#0a1b10;
+  border-radius:7px;
+  font-size:clamp(.9rem,4vw,1.15rem);
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+@media(min-width:560px) {
+  .wh-charge-secret code { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

@@ -31,7 +31,7 @@ function response(role='driver',status='awaiting_final_verification',patch={},ro
   if (['awaiting_final_verification','completed'].includes(status)) raw.meter=end(charging,rows,book);
   return JSON.parse(JSON.stringify(raw));
 }
-const pending=()=>response('driver','awaiting_final_verification',{finalReadingId:null},
+const pending=(revision=4)=>response('driver','awaiting_final_verification',{finalReadingId:null,revision},
   [...readings.slice(0,2),{...readings[2],verificationStatus:'pending'}]);
 const live=role=>response(role,'in_progress',{finalReadingId:null,endedAt:null},readings.slice(0,2));
 const progress={id,status:'in_progress',revision:4,powerKW:7.4,pricePerKWhPaise:850,
@@ -181,7 +181,7 @@ test('refresh supersedes stale reads and erases an old confirmation',async()=>{
 });
 test('returning with an in-flight stop never sends another stop',async()=>{
   const gate=Promise.withResolvers();
-  const h=harness('driver',live('driver'),progress,gate.promise,pending());
+  const h=harness('driver',live('driver'),progress,gate.promise,pending(6));
   await h.flow.refresh();const before=h.view.data;
   const saving=h.flow.run(before,'stop');
   await h.flow.run(before,'stop');h.flow.suspend();await h.flow.resume();
@@ -191,7 +191,7 @@ test('returning with an in-flight stop never sends another stop',async()=>{
   assert.equal(h.view.data.pendingReading.id,final);
 });
 test('verified result remains visible if the follow-up read fails',async()=>{
-  const h=harness('host',response('host'),{id,status:'completed',revision:5,...totals},Error(),response('host','completed',totals));
+  const h=harness('host',response('host'),{id,status:'completed',revision:5,...totals},Error(),response('host','completed',{...totals,revision:5}));
   await h.flow.refresh();await h.flow.run(h.view.data,'complete');
   assert.equal(h.view.phase,'error');assert.match(h.view.notice,/completed/);
   await h.flow.refresh();

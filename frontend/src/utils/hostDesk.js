@@ -55,14 +55,14 @@ export function createHostDesk(request, publish, initial = 'requested', clock = 
     reader?.abort();
     reader = null;
   }
-  async function load(status = state.status, more = false) {
+  async function load(status = state.status, more = false, acceptedId = null) {
     if (closed || hidden || writer || (more && (!state.cursor || state.phase !== 'ready'))) return;
     const cursor = more ? state.cursor : null;
     const params = hostHistoryParams(status, cursor);
     stopRead();
     if (!more) cursors.clear();
     const task = reader = new AbortController();
-    update({ status, phase: more ? 'more' : 'loading', review: null, error: '',
+    update({ status, acceptedId:null, phase: more ? 'more' : 'loading', review: null, error: '',
       ...(!more && { rows: [], cursor: null }) });
     try {
       const data = await request('history', params, task.signal);
@@ -72,7 +72,7 @@ export function createHostDesk(request, publish, initial = 'requested', clock = 
       if (page.nextCursor) cursors.add(page.nextCursor);
       const rows = more ? mergeHistory(state.rows, page.bookings) : page.bookings;
       update({ rows: status === 'requested' ? orderedRequests(rows, clock()) : rows,
-        cursor: page.nextCursor, phase: 'ready' });
+        cursor: page.nextCursor, phase: 'ready', acceptedId });
     } catch (error) {
       if (reader === task) update({ rows: [], cursor: null, phase: 'failed', error: historyError(error) });
     } finally {
@@ -85,7 +85,7 @@ export function createHostDesk(request, publish, initial = 'requested', clock = 
     if (!id) return update({ review: null });
     const row = state.rows.find(item => item.id === id);
     try {
-      update({ review: hostActionArgs(row, action, clock()), notice: '' });
+      update({ acceptedId:null, review: hostActionArgs(row, action, clock()), notice: '' });
     } catch {
       update({ review: null, phase: 'failed', rows: [], error: 'Booking changed. Refresh before continuing.' });
     }
@@ -116,12 +116,12 @@ export function createHostDesk(request, publish, initial = 'requested', clock = 
       writer = null;
     }
     // Failure to refresh must never turn a confirmed action into an ambiguous one.
-    if (!hidden && !closed) await load();
+    if (!hidden && !closed) await load(state.status,false,args.action === 'accept' ? args.id : null);
   }
   function suspend() {
     hidden = true;
     stopRead();
-    update({ phase: writer ? 'saving' : 'hidden', review: null, rows: [], cursor: null });
+    update({ acceptedId:null, phase: writer ? 'saving' : 'hidden', review: null, rows: [], cursor: null });
   }
   function resume() {
     hidden = false;

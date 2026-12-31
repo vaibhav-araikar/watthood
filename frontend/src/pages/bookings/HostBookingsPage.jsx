@@ -72,7 +72,13 @@ function Dashboard({ focus }) {
       <span>{phase === 'ready' ? rows.length + (cursor ? '+' : '') + ' shown' : 'Reservations'}</span>
       <span>All times in IST</span>
     </div>
-    {notice && <p role="status" className="wh-host-success">{notice}</p>}
+    {notice && <div className="wh-host-success">
+      <span role="status">{notice}</span>
+      {phase === 'ready' && view.acceptedId && !rows.some(row => row.id === view.acceptedId) &&
+        <Link className="wh-host-session wh-host-accepted" to={'/host/bookings/' + view.acceptedId + '/charging'}>
+          Open accepted booking <ArrowRight size={17} aria-hidden />
+        </Link>}
+    </div>}
     {error && <div className="wh-history-error" role="alert">
       <p>{error}</p><button onClick={refresh}>Reload history</button>
     </div>}

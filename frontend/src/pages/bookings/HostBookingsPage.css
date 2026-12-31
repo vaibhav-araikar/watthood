@@ -77,3 +77,22 @@
   .wh-host-bookings .wh-history-card dl, .wh-host-rate { font-size: .83rem; }
   .wh-host-bookings button { padding-inline: 12px; }
 }
+
+.wh-host-bookings .wh-host-success {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 16px;
+}
+.wh-host-bookings a.wh-host-accepted {
+  justify-content:center;
+  text-align:center;
+  background:#38e88a;
+  color:#082314;
+  padding:9px 13px;
+  border-radius:12px;
+}
+@media (max-width:480px) {
+  .wh-host-bookings a.wh-host-accepted { width:100%; }
+}

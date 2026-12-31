@@ -6,6 +6,7 @@ import { chargingRequest } from '../../utils/authStore.js';
 import { uploadKind, validHostToken, validMeterFile } from '../../utils/hostCharging.js';
 import { createChargingFlow } from '../../utils/chargingFlow.js';
 import { checkReading, energy, elapsed, rupees } from '../../utils/chargingView.js';
+import { nextStep, tokenInput } from '../../utils/sessionHandoff.js';
 import { filterSuffix } from '../../utils/bookingJourney.js';
 import { sessionReceipt } from '../../utils/sessionReceipt.js';
 import BookingContact from './BookingContact.jsx';
@@ -84,7 +85,7 @@ function Session({ role, bookingId }) {
   const contact = data && !data.closed && !['awaiting_final_verification','disputed'].includes(s?.status);
   return <main className={'wh-charge' + (host ? ' wh-host-charge' : '')}>
     <header>
-      <Link to={host ? '/host/bookings' : '/bookings/' + bookingId + filterSuffix(params.get('status'))}>
+      <Link to={host ? '/host/bookings?booking=' + bookingId : '/bookings/' + bookingId + filterSuffix(params.get('status'))}>
         <ArrowLeft size={16} aria-hidden />{host ? 'Host bookings' : 'Booking details'}
       </Link>
       <button disabled={busy} className="wh-charge-refresh" onClick={refresh}><RefreshCw size={16} aria-hidden />Refresh</button>
@@ -98,6 +99,7 @@ function Session({ role, bookingId }) {
     {error && <div role="alert" className="wh-charge-error"><p>{error}</p><button onClick={refresh}>Retry refresh</button></div>}
     {data?.closed && <p className="wh-charge-card">Charging is closed for this booking.</p>}
     {data && !data.closed && <>
+      <Handoff data={data} host={host} />
       <Summary data={data} receipt={phase === 'ready' ? sessionReceipt(data,bookingId) : null} />
       <Actions data={data} host={host} flow={flow} busy={busy} run={run} kind={kind}
         choose={choose} file={selection?.binding === binding ? selection?.file : null} />
@@ -107,6 +109,24 @@ function Session({ role, bookingId }) {
         The electricity subtotal excludes fees. No payment is collected here.</p>
     </>}
   </main>;
+}
+
+function Handoff({ data, host }) {
+  const [now,setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!data.slot || data.booking.status !== 'confirmed') return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = setInterval(tick,1000);
+    return () => clearInterval(timer);
+  },[data.slot,data.booking.status]);
+  const hint = nextStep(data,host,now);
+  if (!hint) return null;
+  return <section className="wh-handoff" aria-label="Session guidance">
+    <div>Booking #{data.booking.id.slice(-8).toUpperCase()}</div>
+    {data.slot && <p className="wh-handoff-slot">{data.slot.label}</p>}
+    <p role="status">{hint}</p>
+  </section>;
 }
 
 function Receipt({ receipt }) {
@@ -222,7 +242,7 @@ function Actions({ data, host, flow, busy, run, kind, file, choose }) {
     {done && <p>The session is complete. Quick messages require separate end confirmations from both people.</p>}
     {r && <div className="wh-charge-reading">
       <h3>Pending {r.kind} reading</h3><strong>{energy(r.readingWh)}</strong>
-      {host && <p>Waiting for the driver to check the photo. Refresh after they respond.</p>}
+      {host && <p>Refresh after the driver responds.</p>}
       {verify && !photo && <button disabled={busy} onClick={() => run('evidence')}>View meter photo</button>}
       {verify && photo && <>
         <MeterPhoto blob={photo.blob} flow={flow} />
@@ -246,7 +266,8 @@ function Actions({ data, host, flow, busy, run, kind, file, choose }) {
       {can('issue_authorization') && <button disabled={busy} onClick={() => run('issue')}>Generate authorization token</button>}
       {secret && secret.expiresAt > now && <div className="wh-charge-secret">
         <p>Show only to your booked host. Expires in {Math.ceil((secret.expiresAt-now)/1000)} seconds.</p>
-        <code>{secret.token}</code>
+        <code dir="ltr">{secret.token.match(/.{8}/g).map((group,i) =>
+          <span key={i}>{group}</span>)}</code>
         <button disabled={busy} onClick={() => flow.current?.conceal()}>Hide token</button>
       </div>}
       {!host && !secret && authorization?.state === 'active' &&
@@ -255,7 +276,11 @@ function Actions({ data, host, flow, busy, run, kind, file, choose }) {
         <form onSubmit={e => { e.preventDefault(); if (validHostToken(token)) run('verifyAuthorization',{token}); }}>
           <label htmlFor="wh-host-token">Driver authorization token</label>
           <input id="wh-host-token" type="password" autoComplete="off" spellCheck={false} value={token}
-            onChange={e => setToken(e.target.value)} disabled={busy} maxLength={80} />
+            autoCapitalize="none" autoCorrect="off" aria-describedby="wh-token-help"
+            onChange={e => setToken(tokenInput(e.target.value).slice(0,65))} disabled={busy} />
+          <p id="wh-token-help">{token.length > 64 ? 'Too many characters' : token.length + ' of 64 characters'} · Spaces are ignored.</p>
+          {token && !/^[a-f0-9]{1,64}$/.test(token) &&
+            <p role="alert">Use exactly 64 characters with digits 0–9 and letters A–F.</p>}
           <button disabled={busy || !validHostToken(token)}>Verify authorization</button>
         </form> : <p>Token expired. Refresh to check for a new one.</p>)}
       {['start','stop','complete'].filter(can).map(op =>
@@ -274,10 +299,8 @@ function Actions({ data, host, flow, busy, run, kind, file, choose }) {
         {reading && parsed === null && <p role="alert">Enter up to three decimals{data.summary ? ', at least ' + energy(data.summary.latest) : ''}.</p>}
         <button className="wh-charge-submit" disabled={busy || !valid}>Review reading</button>
       </form>}
-      {!done && !r && !secret && !actions.length && authorization?.state !== 'active' &&
-        <p>{s?.status === 'disputed' ? 'A disputed reading needs an operations review.' :
-          s?.status === 'ready_to_start' && !host ? 'Waiting for the host to start. Refresh to check progress.' :
-          'No action available yet. Refresh after the next step.'}</p>}
+      {!done && !secret && !actions.length && <button className="wh-charge-secondary"
+        disabled={busy} onClick={() => flow.current?.refresh()}>Check for updates</button>}
     </>}
   </section>;
 }

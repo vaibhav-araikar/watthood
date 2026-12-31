@@ -1,4 +1,4 @@
-// Run in the disposable Step 359 snapshot only. No credentials or production API.
+// Run in the disposable Step 360 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -286,7 +286,7 @@ async function exercise(call, watch, port) {
     phase = width + " booking same request retry";
     await visit(bookingPath,q(checkButton));
     await tomorrow();
-    await evaluate("whLab.enableWrite=true");
+    await evaluate("whLab.enableWrite=true;whLab.connectSession=true");
     await click(checkButton);
     await wait(q(slot));
     await click(".wh-reserve-slots button:last-child");
@@ -313,6 +313,121 @@ async function exercise(call, watch, port) {
     await fits();
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | booking, slot gaps, disabled submission, rate change and same-key retry");
+
+    // Continue from the successful same-key retry without resetting this booking.
+    phase = width + " one reservation, two participants";
+    const detailsPath="/bookings/"+"b".repeat(24);
+    const tripPath=detailsPath+"/charging";
+    const switchPage=async (role,path,ready)=>{
+      await evaluate("whLab.switchPage("+JSON.stringify(role)+","+JSON.stringify(path)+")");
+      await wait(ready);
+      await fits();
+    };
+    const press=async label=>{
+      const b=button(label);
+      await wait(b+" && !"+b+".disabled");
+      await evaluate(b+".click()");
+    };
+    const hostTrip = ready=>switchPage("host","/host"+tripPath,ready);
+    const driverTrip = ready=>switchPage("driver",tripPath,ready);
+    const upload = async (kind,reading)=>{
+      phase=width+" paired "+kind+" meter upload";
+      await wait(q("#wh-host-reading")+" && "+q(".wh-charge-pick"));
+      // Suppress the system chooser. The real input receives a generated PNG.
+      await evaluate(`(async()=>{
+        const input=document.querySelector('#wh-host-photo');
+        input.click=()=>{};
+        document.querySelector('.wh-charge-pick').click();
+        const items=new DataTransfer();
+        items.items.add(new File([await whLab.photo("${kind}")],"meter.png",{type:"image/png"}));
+        input.files=items.files;
+        input.dispatchEvent(new Event("change",{bubbles:true}));
+      })()`);
+      await wait('document.body.textContent.includes("Photo selected")');
+      await change("#wh-host-reading",reading);
+      await press("Review reading");
+      await fits();
+      await press("Send reading");
+      await wait(q(".wh-host-charge .wh-charge-reading"));
+    };
+    const inspectMeter = async kind=>{
+      phase=width+" paired "+kind+" meter verification";
+      await driverTrip(button("View meter photo"));
+      await press("View meter photo");
+      await wait(button("Confirm reading"));
+      assert.equal(await evaluate(q(".wh-charge-reading canvas")+".width"),520);
+      await fits();
+      await press("Confirm reading");
+      await press("Yes, confirm reading");
+    };
+    await click(".wh-reserve-success a");
+    await wait(q(".wh-details .wh-history-requested"));
+    assert.equal(await evaluate("!!"+q(".wh-trip-session")+" || !!"+button("Reveal location")),false);
+    await switchPage("host","/host/bookings",q(".wh-host-accept"));
+    await press("Accept booking");
+    await press("Confirm acceptance");
+    await wait(q(".wh-host-accepted"));
+    await fits();
+    await click(".wh-host-accepted");
+    await wait(q(".wh-host-charge .wh-handoff-slot"));
+    assert.equal(await evaluate(q(".wh-handoff-slot")+'.textContent.includes("IST")'),true);
+    await switchPage("driver",detailsPath,q(".wh-details .wh-history-confirmed"));
+    await click(".wh-trip-session");
+    await wait(q(".wh-handoff-slot"));
+    assert.equal(await evaluate("!!"+button("Check in at charger")),false);
+    phase=width+" check-in and single-use authorization";
+    await evaluate("whLab.trip.arrive()");
+    await click(".wh-charge-refresh");
+    await press("Check in at charger");
+    await press("Generate authorization token");
+    await wait(q(".wh-charge-secret code"));
+    await fits();
+    assert.equal(await evaluate('document.querySelectorAll(".wh-charge-secret code span").length'),8);
+    await evaluate("whLab.sampleCode="+q(".wh-charge-secret code")+".textContent");
+    await hostTrip(q("#wh-host-token"));
+    assert.equal(await evaluate('document.body.textContent.includes(whLab.sampleCode)'),false);
+    await change("#wh-host-token","ABCD");
+    assert.equal(await evaluate(button("Verify authorization")+".disabled"),true);
+    await evaluate(`(()=>{
+      const el=document.querySelector("#wh-host-token");
+      const grouped=whLab.sampleCode.match(/.{8}/g).join(" ").toUpperCase();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,grouped);
+      el.dispatchEvent(new Event("input",{bubbles:true}));
+      delete whLab.sampleCode;
+    })()`);
+    await press("Verify authorization");
+    await upload("initial","1450.200");
+    await inspectMeter("initial");
+    await wait(q(".wh-charge-hero h2")+'?.textContent.includes("Ready to start")');
+    await hostTrip(q(".wh-charge-start"));
+    await press("Start session");
+    await press("Record start");
+    await wait(q(".wh-host-charge .wh-charge-stop"));
+    await driverTrip(q(".wh-charge:not(.wh-host-charge) .wh-charge-stop"));
+    await press("Stop session");
+    await press("Record stop");
+    await wait(q(".wh-charge-hero h2")+'?.textContent.includes("Charging stopped")');
+    await hostTrip(q(".wh-host-charge #wh-host-reading"));
+    await upload("final","1456.450");
+    await inspectMeter("final");
+    await wait(q(".wh-charge-complete"));
+    assert.equal(await evaluate("!!"+q(".wh-receipt")),false);
+    await press("Complete session");
+    await press("Confirm completion");
+    await wait(q(".wh-receipt"));
+    phase=width+" matching receipts and host return";
+    await evaluate('whLab.driverBill='+q(".wh-charge-hero")+".textContent");
+    await hostTrip(q(".wh-host-charge .wh-receipt"));
+    assert.equal(await evaluate("whLab.driverBill==="+q(".wh-charge-hero")+'.textContent && whLab.driverBill.includes("₹53.13")'),true);
+    for(const [op,n] of Object.entries({hostAction:1,checkIn:1,issue:1,verifyAuthorization:1,
+      submitReading:2,evidence:2,verify:2,start:1,stop:1,complete:1})){
+      assert.equal(await evaluate(callCount(op)),n,op);
+    }
+    await click(".wh-host-charge header a");
+    await wait(q(".wh-host-highlight .wh-history-completed"));
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | one booking, host acceptance, check-in, two meter photos, stop and matching receipts");
 
     phase = width + " host access and charger filters";
     await visit("/host/bookings?denied", 'document.body.textContent.includes("Host access required")');

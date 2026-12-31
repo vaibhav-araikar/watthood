@@ -1,3 +1,4 @@
+import {bookingSessionFixture,samplePhoto} from './bookingSessionFixture.mjs';
 import {chargingFixture} from './chargingFixture.mjs';
 // Vite substitutes these modules in the disposable browser test build only.
 // The real pages, hooks within those pages, and map component handle all state.
@@ -20,8 +21,10 @@ export const fixture = {
       address:{city:"Mumbai",state:"Maharashtra"},connectorTypes:["type2"],chargingType:"ac",
       powerKW:7.4, pricePerKWhPaise:850, availabilityStatus:index===2?"offline":"available"
     }));
-    createRoot(document.getElementById("root")).render(
-      <MemoryRouter initialEntries={[window.location.pathname+window.location.search]}>
+    const app = createRoot(document.getElementById("root"));
+    let sequence = 0;
+    const open = path => app.render(
+      <MemoryRouter key={++sequence} initialEntries={[path]}>
         <Routes>
           <Route path="/bookings/:bookingId/charging" element={<DriverChargingPage/>}/>
           <Route path="/host/bookings/:bookingId/charging" element={<HostChargingPage/>}/>
@@ -37,10 +40,20 @@ export const fixture = {
         </Routes>
       </MemoryRouter>
     );
+    window.whLab.switchPage = (role,path) => {
+      if(!window.whLab.trip || !["driver","host"].includes(role))throw Error("Missing sample booking");
+      window.whLab.role = role;
+      open(path);
+    };
+    open(window.location.pathname+window.location.search);
   `,
   "pages/charging/BookingContact.jsx": "export default function NoLiveContact(){ return null; }",
   "components/account/FoundationAccountNav.jsx": "export default function Account(){ return null; }",
   "hooks/useAuth.js": `export default function useAuth(){
+    if(window.whLab.trip) {
+      const host=window.whLab.role==='host';
+      return {user:{id:host?'test-host':'test-driver',role:host?'verified_host':'driver'},isVerified:true,sessionGeneration:1};
+    }
     if(window.location.pathname.endsWith('/charging')){
       const host=window.location.pathname.startsWith('/host/');
       return {user:{id:'sample',role:host?'verified_host':'driver'},isVerified:true,sessionGeneration:1};
@@ -55,9 +68,11 @@ export const fixture = {
   }`,
   "utils/authStore.js": `
     const stage = new URLSearchParams(window.location.search).get('stage')||'ready';
+    const newTrip = (${bookingSessionFixture.toString()});
     const sampleSession = (${chargingFixture.toString()})(stage);
     export async function chargingRequest(op,args,signal){
       lab.calls.push({op});
+      if(lab.trip)return reply(op,await lab.trip.charging(lab.role,op,args),signal);
       const role=window.location.pathname.startsWith('/host/')?'host':'driver';
       const answer=await sampleSession.api(role,op,args);
       if(op==='evidence' && lab.badPhoto) answer.digest='0'.repeat(64);
@@ -69,6 +84,7 @@ export const fixture = {
       availabilityStatus: "available", approximateLocation: {latitude:19.01,longitude:72.88},
     };
     const lab = window.whLab = {calls:[], hold:"", status:"confirmed", released:0};
+    lab.photo = (${samplePhoto.toString()});
     Object.assign(lab, { gpsCount:0, mapCount:0, gpsMode:"ok" });
     Object.defineProperty(navigator, "geolocation", { configurable:true, value:{
       getCurrentPosition(success,failure) {
@@ -113,6 +129,7 @@ export const fixture = {
       pricePerKWhPaise:850,currency:"INR",phone:"private-value",address:"private-value"};
     export function bookingRequest(op, id, signal) {
       lab.calls.push({op});
+      if(lab.trip)return reply(op,lab.trip.booking(lab.role,op,id),signal);
       if(op==="history" && id.as==="driver"){
         if (id.limit!==20 || lab.failList) throw Error("driver history");
         const complete = {...hostRow,id:"c".repeat(24),status:"completed",startsAt:later(-120),endsAt:later(-60)};
@@ -153,6 +170,7 @@ export const fixture = {
         if(lab.rejectRate) throw Object.assign(Error(),{response:{status:412}});
         if(!lab.saved) {lab.saved=JSON.stringify(id);throw Error("Missing response")}
         if(JSON.stringify(id)!==lab.saved) throw Error();
+        if(lab.connectSession) {lab.trip=newTrip(id);lab.role="driver";}
         const count=(Date.parse(id.endsAt)-Date.parse(id.startsAt))/1800000;
         return reply(op,{id:"b".repeat(24),status:"requested",startsAt:id.startsAt,endsAt:id.endsAt,
           estimate:estimate(count),replayed:true},signal);
