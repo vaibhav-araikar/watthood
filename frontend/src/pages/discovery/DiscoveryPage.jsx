@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, ChevronRight, MapPin, Map as MapIcon, LocateFixed, Search, SlidersHorizontal, Zap } from "lucide-react";
+import { CarFront, ChevronDown, X, ArrowLeft, ArrowRight, ChevronRight, MapPin, Map as MapIcon, LocateFixed, Search, SlidersHorizontal, Zap } from "lucide-react";
 import { discoveryRequest } from "../../utils/authStore.js";
 import { CONNECTORS } from "../../utils/charger.js";
 import useAuth from "../../hooks/useAuth.js";
@@ -10,6 +10,8 @@ import {
 } from "../../utils/discoveryRadius.js";
 import { position, searchParams, priceLabel, sameListing } from "../../utils/discovery.js";
 import { filterCount, locateOnce, nearbyList, ranked, requestError } from "../../utils/nearby.js";
+import { canBookPlug, matchesFilter, plugHint } from "../../utils/vehiclePlugs.js";
+import VehiclePlugPicker from "./VehiclePlugPicker.jsx";
 import PlaceSearch from "./PlaceSearch.jsx";
 import DiscoveryMap from "./DiscoveryMap.jsx";
 import "./DiscoveryPage.css";
@@ -46,6 +48,9 @@ export default function DiscoveryPage() {
   const [locationLabel, setLocationLabel] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false), [mapOpen, setMapOpen] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false), [locating, setLocating] = useState(false);
+  const [plugOpen, setPlugOpen] = useState(false);
+  const dismissPlugs = useCallback(() => setPlugOpen(false), []);
+  const plugTrigger = useRef(null);
   const [order, setOrder] = useState("distance");
   const formRef = useRef(null), searchRef = useRef(null), detailRef = useRef(null);
   const currentList = useRef(null), mounted = useRef(false), locationVersion = useRef(0);
@@ -100,6 +105,7 @@ export default function DiscoveryPage() {
     setDetailBusy(false);
   }
   function clearResults() {
+    setPlugOpen(false);
     currentList.current = null;
     searchRef.current?.abort();
     searchRef.current = null;
@@ -189,6 +195,10 @@ export default function DiscoveryPage() {
       const rows = await discoveryRequest("nearby", params, controller.signal);
       if (controller.signal.aborted || searchRef.current !== controller) return;
       const result = nearbyList(rows);
+      if (!matchesFilter(result, params.connector)) {
+        setError("The results did not match the selected connector. Try again.");
+        return;
+      }
       currentList.current = result;
       setChargers(result);
       setFiltersOpen(false);
@@ -245,6 +255,11 @@ export default function DiscoveryPage() {
   function field(key, value) {
     changeSearch({ ...current, filters: { ...filters, [key]: value } });
   }
+  function pickPlug(code) {
+    dismissPlugs();
+    if (code !== filters.connector) field("connector", code);
+    plugTrigger.current?.focus({preventScroll:true});
+  }
   function resetFilters() {
     if (!filtersOpen) formRef.current?.scrollIntoView({block:"start",behavior:"instant"});
     cancelLookup();
@@ -287,9 +302,30 @@ export default function DiscoveryPage() {
             <button type="button" className="wh-map-toggle" aria-pressed={mapOpen} onClick={() => setMapOpen(v => !v)}>
               <MapIcon size={17} aria-hidden="true"/> {mapOpen ? "Hide map" : "Map"}
             </button>
-            <button type="button" className="wh-filter-toggle" aria-expanded={filtersOpen} aria-controls="wh-filter-options" onClick={() => setFiltersOpen(v => !v)}>
+            <button type="button" className="wh-filter-toggle" aria-expanded={filtersOpen} aria-controls="wh-filter-options" onClick={() => { dismissPlugs(); setFiltersOpen(v => !v); }}>
               <SlidersHorizontal size={16} aria-hidden="true"/> Filters{count ? " ("+count+")" : ""}
             </button>
+          </div>
+          <div className="wh-ev-tools" onKeyDown={event => {
+            if (plugOpen && event.key === "Escape") {
+              event.preventDefault();
+              dismissPlugs();
+              plugTrigger.current?.focus();
+            }
+          }}>
+            <div className="wh-ev-row">
+              <button type="button" className="wh-ev-trigger" ref={plugTrigger} aria-expanded={plugOpen}
+                aria-controls="wh-ev-picker" onClick={() => setPlugOpen(v => !v)}>
+                <CarFront size={18} aria-hidden="true"/> My EV plugs <ChevronDown size={16} aria-hidden="true"/>
+              </button>
+              {filters.connector && <button className="wh-ev-clear" type="button"
+                aria-label={"Clear connector filter, " + CONNECTORS[filters.connector]} onClick={() => pickPlug("")}>
+                {CONNECTORS[filters.connector]} <X size={16} aria-hidden="true"/>
+              </button>}
+            </div>
+            <div id="wh-ev-picker" hidden={!plugOpen}>
+              {plugOpen && <VehiclePlugPicker selected={filters.connector} choose={pickPlug} dismiss={dismissPlugs}/>}
+            </div>
           </div>
           {placeOpen && <PlaceSearch onStart={startLookup}/>}
           <p className="wh-discovery-locationlabel" role="status">{locationLabel || "Use GPS once or pick a search area."}</p>
@@ -322,7 +358,7 @@ export default function DiscoveryPage() {
               min={unit === "mi" ? "0.6" : "1"} max={unit === "mi" ? "31.1" : "50"}
               step="any" required value={radiusText} onFocus={keepSearch}
               onChange={e => changeSearch(editRadius(current, e.target.value))}/></label>
-            <label>Connector<select value={filters.connector} onChange={e => field("connector",e.target.value)}><option value="">Any connector</option>{Object.entries(CONNECTORS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label>Connector<select className="wh-connector-filter" value={filters.connector} onChange={e => field("connector",e.target.value)}><option value="">Any connector</option>{Object.entries(CONNECTORS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label>Charging type<select value={filters.chargingType} onChange={e => field("chargingType",e.target.value)}><option value="">Any type</option><option value="ac">AC</option><option value="dc">DC</option></select></label>
             <label>Min. power (kW)<input type="number" inputMode="decimal" min="0.1" max="500" step="any" value={filters.minPowerKW} onChange={e => field("minPowerKW",e.target.value)}/></label>
             <label>Max ₹/kWh<input type="number" inputMode="decimal" min="0.01" max="100" step="0.01" value={filters.maxPrice} onChange={e => field("maxPrice",e.target.value)}/></label>
@@ -341,7 +377,7 @@ export default function DiscoveryPage() {
             <option value="distance">Nearest</option><option value="price">Lowest price</option><option value="power">Most power</option>
           </select>}
         </div>
-        {searched && <p className="wh-results-range">Within {radius} · Approximate distances</p>}
+        {searched && <p className="wh-results-range">Within {radius}{filters.connector && " · " + CONNECTORS[filters.connector]} · Approximate distances</p>}
         {busy ? <p role="status" className="wh-discovery-empty">Looking for chargers…</p> : !searched ?
           <div className="wh-discovery-empty"><MapPin size={30} aria-hidden="true"/><strong>Where are you charging?</strong>
             <p>Search near you or pick a place. You can compare connectors, power and rates before you book.</p></div>
@@ -360,7 +396,9 @@ export default function DiscoveryPage() {
             <p>{connectorLabel(details)} · {listingDistance(details.distanceBandKm, unit)}</p>
             <strong>{priceLabel(details.pricePerKWhPaise)}</strong>
             <p>Exact address is private. Availability may change.</p>
-            <Link to={`/book/${selected}`}>Check booking availability <ArrowRight size={16} aria-hidden="true"/></Link>
+            {canBookPlug(details, filters.connector) ?
+              <Link to={`/book/${selected}`} state={plugHint(filters.connector)}>Check booking availability <ArrowRight size={16} aria-hidden="true"/></Link> :
+              <p role="status">This connector cannot be booked online. Choose a supported plug or a different charger.</p>}
           </article>}
           <button type="button" className="wh-back-results" onClick={closePanel}>Back to results</button>
         </div>}

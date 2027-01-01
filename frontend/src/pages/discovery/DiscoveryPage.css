@@ -105,3 +105,22 @@
   .wh-radius-options [role=group] { gap: 4px; }
   .wh-discovery .wh-radius-options button { font-size: 13px; }
 }
+
+.wh-ev-tools { min-width: 0; }
+.wh-ev-row, .wh-ev-group > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.wh-ev-row > button { flex: 1 1 auto; }
+.wh-discovery .wh-ev-trigger { background: transparent; font-size: 13px; }
+.wh-ev-trigger svg:first-child { color: var(--wh-green); }
+.wh-ev-trigger[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.wh-discovery .wh-ev-clear, .wh-discovery .wh-ev-group button[aria-pressed=true] {
+  color: #acffd2; background: #143424; border-color: #32654a;
+}
+#wh-ev-picker:not([hidden]) {
+  display: grid; gap: 12px; margin-top: 8px; padding: 14px 14px 4px;
+  border: 1px solid var(--wh-edge); border-radius: 14px; background: #0b1611;
+}
+#wh-ev-picker p, .wh-ev-group strong { font-size: 13px; }
+#wh-ev-picker a { display: inline-flex; align-items: center; justify-self: start; color: #92f5bc; font-size: 14px; min-height: 44px; }
+.wh-ev-group, .wh-ev-message { display: grid; gap: 8px; }
+.wh-ev-group button { flex: 1 1 auto; }
+.wh-ev-message { padding-bottom: 10px; }

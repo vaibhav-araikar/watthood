@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { ArrowLeft, ArrowRight, Clock3, LockKeyhole, Zap } from "lucide-react";
 import { bookingRequest, loadVehicles } from "../../utils/authStore.js";
 import { CONNECTORS } from "../../utils/charger.js";
@@ -8,6 +8,7 @@ import {
   isId, bookingCharger, choices, days, dateLabel, availableCount, durationLabel, estimate,
   readSlots, requestBody, receipt, statusLabels, submissionOutcome, MIN_LEAD,
 } from "../../utils/bookingReview.js";
+import { initialChoice, requestedPlug } from "../../utils/vehiclePlugs.js";
 import useAuth from "../../hooks/useAuth.js";
 import "./DriverBookingPage.css";
 
@@ -22,6 +23,8 @@ export default function DriverBookingPage() {
 }
 
 function BookingForm({ chargerId, reload }) {
+  const location = useLocation();
+  const [requested] = useState(() => requestedPlug(location.state));
   const [charger, setCharger] = useState(null);
   const [vehicles, setVehicles] = useState([]);
   const [vehicleId, setVehicleId] = useState("");
@@ -65,10 +68,11 @@ function BookingForm({ chargerId, reload }) {
         ]);
         if (c.signal.aborted) return;
         const next = bookingCharger(chargerId,data);
-        const {vehicles:list,initial} = choices(rows,next);
-        setVehicles(list);
-        setVehicleId(initial);
-        setConnector(single(list.find(v=>v.id===initial)?.plugs));
+        const options = choices(rows, next);
+        const startChoice = initialChoice(options, requested);
+        setVehicles(options.vehicles);
+        setVehicleId(startChoice.id);
+        setConnector(startChoice.connector);
         setCharger(next);
       } catch (e) {
         if (!c.signal.aborted) setError(e?.response?.status === 404
@@ -78,7 +82,7 @@ function BookingForm({ chargerId, reload }) {
     load();
     window.scrollTo(0,0);
     return () => { c.abort(); query.current?.abort(); write.current?.abort(); };
-  },[chargerId]);
+  },[chargerId, requested]);
 
   // A completed or uncertain write must survive visibility changes while this page is mounted.
   useEffect(() => {
@@ -214,9 +218,15 @@ function BookingForm({ chargerId, reload }) {
             <h2>Vehicle &amp; plug</h2>
             {!vehicles.length ? <><p>Add a vehicle to see compatible charging slots.</p><Link to="/account/vehicles">Add a vehicle</Link></> :
             <>
+              {requested && !vehicleId && <p role="status" className="wh-requested-plug">
+                {vehicles.some(v => v.plugs.includes(requested))
+                  ? "Choose a vehicle for " + CONNECTORS[requested] + "."
+                  : "No current vehicle and charger match for " + CONNECTORS[requested] + ". Choose a different vehicle or charger."}
+              </p>}
               <label>Vehicle<select value={vehicleId} disabled={frozen} onChange={e=>{
                 clear(); const id=e.target.value; setVehicleId(id);
-                setConnector(single(vehicles.find(v=>v.id===id)?.plugs));
+                const options = vehicles.find(v=>v.id===id)?.plugs;
+                setConnector(options?.includes(requested) ? requested : single(options));
               }}>
                 <option value="">Choose your vehicle</option>
                 {vehicles.map(v=><option key={v.id} value={v.id}>{v.name}{v.isDefault ? " · Default" : ""}</option>)}

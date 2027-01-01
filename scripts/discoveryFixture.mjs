@@ -123,19 +123,26 @@ export const fixture = {
       lab.calls.push({op,args});
       if (op === "nearby") {
         if (lab.problem) throw Object.assign(Error(),{response:{status:lab.problem}});
-        const items = [{...listing, distanceBandKm:2}];
+        const items = [{...listing, connectorTypes: lab.otherOnly ? ["other"] : listing.connectorTypes, distanceBandKm:2}];
         if (lab.more) items.push({...listing, _id:"c".repeat(24), powerKW:22, distanceBandKm:3, pricePerKWhPaise:600});
-        return reply(op, lab.empty ? [] : items, signal);
+        const matching = args.connector && !lab.wrongPlug ? items.filter(c => c.connectorTypes.includes(args.connector)) : items;
+        return reply(op, lab.empty ? [] : matching, signal);
       }
       if (op === "details" && args === listing._id) {
-        return reply(op, {...listing, pricePerKWhPaise:lab.changed ? 851 : 850}, signal);
+        return reply(op, {...listing, connectorTypes:lab.otherOnly ? ["other"] : listing.connectorTypes, pricePerKWhPaise:lab.changed ? 851 : 850}, signal);
       }
       throw Error();
     }
-    export const loadVehicles = signal => reply("vehicles",[
-      {id:"d".repeat(24),nickname:"Test vehicle",isDefault:true,connectorTypes:["type2"]},
-      {id:"e".repeat(24),nickname:"Other vehicle",connectorTypes:["type1"]},
-    ],signal);
+    lab.vehicleReads = 0;
+    export const loadVehicles = signal => {
+      lab.vehicleReads++;
+      if (lab.vehicleFailure) throw Error("Synthetic failure");
+      const rows = lab.garage ?? [
+        {id:"d".repeat(24),nickname:"Test vehicle",isDefault:true,connectorTypes:["type2"]},
+        {id:"e".repeat(24),nickname:"Other vehicle",connectorTypes:["type1"]},
+      ];
+      return reply("vehicles", rows, signal);
+    };
     const estimate = count => ({energyKWh:7.4*(count*30)/60,electricityPaise:Math.round(7.4*(count*30)/60*850),
       currency:"INR",totalPaise:null,platformFeePaise:null});
     const later = mins => new Date(Date.now()+mins*60000).toISOString();

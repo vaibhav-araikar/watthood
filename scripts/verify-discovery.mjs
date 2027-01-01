@@ -1,4 +1,4 @@
-// Run in the disposable Step 364 snapshot only. No credentials or production API.
+// Run in the disposable Step 365 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -304,6 +304,73 @@ async function exercise(call, watch, port) {
     assert.equal(await evaluate('whLab.calls.at(-1).args.radiusKm===50 && !document.querySelector(".wh-discovery-empty button:not(.wh-reset-filters)")'),true);
     await fits();
     console.log("PASS | "+width+"px | saved radius, miles, delayed preferences, custom distance, reset and expansion");
+
+    phase = width + " saved plug selection";
+    const plugs = ".wh-ev-trigger", typeTwo = '[data-plug="type2"]';
+    await visit("/discover", q(plugs));
+    assert.equal(await evaluate("whLab.vehicleReads===0"),true);
+    await evaluate('whLab.garage=[{id:"d".repeat(24),isDefault:true,connectorTypes:["type1"],nickname:"Private example"},'+
+      '{id:"e".repeat(24),connectorTypes:["type2","other"]}];true');
+    await click(plugs);
+    await wait(q(typeTwo));
+    assert.equal(await evaluate('whLab.vehicleReads===1 && !whLab.calls.length && !whLab.gpsCount && '+
+      'document.querySelectorAll("[data-plug]").length===2 && !document.body.textContent.includes("Private example")'),true);
+    await fits();
+    await click(typeTwo);
+    await wait(q(".wh-ev-clear")+" && "+q(".wh-connector-filter")+'.value==="type2"');
+    assert.equal(await evaluate("!whLab.gpsCount && !whLab.calls.length && !"+q(typeTwo)),true);
+    await click(".wh-gps");
+    await wait(card);
+    assert.equal(await evaluate('whLab.calls[0].args.connector'),"type2");
+    assert.deepEqual(await evaluate('Object.keys(whLab.calls[0].args).sort()'),["connector","lat","limit","lng","radiusKm"]);
+    await click(".wh-discovery-card");
+    await wait(link);
+    assert.equal(await evaluate(link+'.getAttribute("href")'),"/book/"+"a".repeat(24));
+    await fits();
+    phase = width + " fresh vehicle check after navigation";
+    await evaluate("whLab.garage=whLab.garage.slice(0,1);true");
+    await click(".wh-discovery-details a");
+    await wait(q(".wh-requested-plug")+'?.textContent.includes("Type 2")');
+    assert.equal(await evaluate(q(".wh-reserve-flow select")+".value"),"");
+    assert.equal(await evaluate('whLab.vehicleReads===2 && !whLab.attempts && !'+q(".wh-reserve-check")),true);
+    await fits();
+    phase = width + " retry and late vehicle response";
+    await visit("/discover",q(plugs));
+    await evaluate("whLab.vehicleFailure=true");
+    await click(plugs);
+    await wait(q(".wh-ev-retry"));
+    await evaluate("whLab.vehicleFailure=false;whLab.garage=[];true");
+    await click(".wh-ev-retry");
+    await wait(q("#wh-ev-picker a")+'?.textContent.includes("Add a vehicle")');
+    await click(plugs);
+    await wait(q("#wh-ev-picker[hidden]"));
+    await evaluate('whLab.garage=null;whLab.hold="vehicles"');
+    await click(plugs);
+    await wait("whLab.held");
+    await click(plugs);
+    await wait(q("#wh-ev-picker[hidden]"));
+    await release();
+    assert.equal(await evaluate("!"+q(typeTwo)+" && !whLab.calls.length && whLab.vehicleReads===3"),true);
+    phase = width + " stale or unsupported plug";
+    await evaluate("whLab.wrongPlug=true");
+    await click(plugs);
+    await wait(q('[data-plug="type1"]'));
+    await click('[data-plug="type1"]');
+    await wait(q(".wh-connector-filter")+'.value==="type1"');
+    await click(".wh-gps");
+    await wait(q(".wh-discovery-error")+'?.textContent.includes("selected connector")');
+    assert.equal(await evaluate("!"+card),true);
+    await click(".wh-ev-clear");
+    await wait(q(".wh-connector-filter")+'.value===""');
+    await evaluate("whLab.wrongPlug=false;whLab.otherOnly=true");
+    await submit();
+    await wait(card);
+    await click(".wh-discovery-card");
+    await wait(q(".wh-discovery-details [role=status]")+'?.textContent.includes("cannot be booked")');
+    assert.equal(await evaluate("!"+link+" && !whLab.attempts"),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | saved EV plugs, vehicle recheck, retry, late results and unsupported connectors");
 
     phase = width + " booking vehicle and date";
     const bookingPath="/book/"+"a".repeat(24);
