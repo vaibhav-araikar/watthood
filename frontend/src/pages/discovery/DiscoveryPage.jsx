@@ -11,6 +11,8 @@ import {
 import { position, searchParams, priceLabel, sameListing } from "../../utils/discovery.js";
 import { filterCount, locateOnce, nearbyList, ranked, requestError } from "../../utils/nearby.js";
 import { canBookPlug, matchesFilter, plugHint } from "../../utils/vehiclePlugs.js";
+import { useSearchSession } from "../../context/SearchSession.jsx";
+import { sameTabClick, searchSettings, settingsLabel } from "../../utils/searchResume.js";
 import VehiclePlugPicker from "./VehiclePlugPicker.jsx";
 import ChargerCompare from "./ChargerCompare.jsx";
 import PlaceSearch from "./PlaceSearch.jsx";
@@ -36,7 +38,10 @@ export default function DiscoveryPage() {
   const { accountPreferences } = useAuth();
   // Follow saved settings until the first interaction. An in-flight search,
   // GPS prompt or edited field keeps its own units until an explicit reset.
-  const [draft, setDraft] = useState(null);
+  const { previous, setPrevious } = useSearchSession() ?? {};
+  const [draft, setDraft] = useState(() => previous?.draft ?? null);
+  const [resumed, setResumed] = useState(() => Boolean(previous));
+  const locationButton = useRef(null);
   const current = draft ?? savedSearch(accountPreferences);
   const { filters, unit, preferredKm, radiusText } = current;
   const radius = radiusLabel(Number(filters.radiusKm), unit);
@@ -54,7 +59,11 @@ export default function DiscoveryPage() {
   const plugTrigger = useRef(null);
   const [comparing, setComparing] = useState(false);
   const compareOrigin = useRef(null), compareToggle = useRef(null);
-  const [order, setOrder] = useState("distance");
+  const [order, setOrder] = useState(() => previous?.order ?? "distance");
+  // Read the previous settings only on entry. StrictMode may replay this effect.
+  useLayoutEffect(() => {
+    if (resumed) setPrevious?.(null);
+  }, [resumed, setPrevious]);
   const formRef = useRef(null), searchRef = useRef(null), detailRef = useRef(null);
   const currentList = useRef(null), mounted = useRef(false), locationVersion = useRef(0);
   const pendingDetail = useRef(null), cancelGPS = useRef(null), panel = useRef(null), resultArea = useRef(null), manual = useRef(null);
@@ -109,6 +118,7 @@ export default function DiscoveryPage() {
     setDetailBusy(false);
   }
   function clearResults() {
+    setResumed(false);
     setComparing(false);
     setPlugOpen(false);
     currentList.current = null;
@@ -268,6 +278,20 @@ export default function DiscoveryPage() {
     if (code !== filters.connector) field("connector", code);
     plugTrigger.current?.focus({preventScroll:true});
   }
+  function startFresh() {
+    cancelLookup();
+    clearResults();
+    setDraft(null);
+    setOrder("distance");
+    setFiltersOpen(false);
+    setPlaceOpen(false);
+    setMapOpen(false);
+    if (manual.current) manual.current.open = false;
+    locationButton.current?.focus();
+  }
+  function rememberSearch(event) {
+    if (setPrevious && sameTabClick(event)) setPrevious(searchSettings(current, order));
+  }
   function resetFilters() {
     if (!filtersOpen) formRef.current?.scrollIntoView({block:"start",behavior:"instant"});
     cancelLookup();
@@ -301,8 +325,16 @@ export default function DiscoveryPage() {
     <div className="wh-discovery-workspace">
       <div className="wh-discovery-tools">
         <form ref={formRef} noValidate onSubmit={search} className="wh-discovery-filters">
+          {resumed && <div className="wh-search-resume">
+            <div role="status">
+              <strong>Search settings restored</strong>
+              <p>{settingsLabel(current, order)}</p>
+              <p>Choose a location for fresh results.</p>
+            </div>
+            <button type="button" onClick={startFresh}>Start fresh</button>
+          </div>}
           <div className="wh-discovery-locationbar">
-            <button type="button" className="wh-gps" onClick={gps} disabled={locating || busy}>
+            <button type="button" className="wh-gps" ref={locationButton} onClick={gps} disabled={locating || busy}>
               <LocateFixed size={20} aria-hidden="true"/>{locating ? "Finding location…" : "Use my location"}
             </button>
             <button type="button" className="wh-place-toggle" aria-label="Search for a place" aria-pressed={placeOpen}
@@ -424,7 +456,7 @@ export default function DiscoveryPage() {
             <strong>{priceLabel(details.pricePerKWhPaise)}</strong>
             <p>Exact address is private. Availability may change.</p>
             {canBookPlug(details, filters.connector) ?
-              <Link to={`/book/${selected}`} state={plugHint(filters.connector)}>Check booking availability <ArrowRight size={16} aria-hidden="true"/></Link> :
+              <Link to={`/book/${selected}`} onClick={rememberSearch} state={plugHint(filters.connector)}>Check booking availability <ArrowRight size={16} aria-hidden="true"/></Link> :
               <p role="status">This connector cannot be booked online. Choose a supported plug or a different charger.</p>}
           </article>}
           <button type="button" className="wh-back-results" onClick={closePanel}>Back to results</button>

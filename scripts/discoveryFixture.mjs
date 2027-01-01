@@ -5,13 +5,15 @@ import {chargingFixture} from './chargingFixture.mjs';
 export const fixture = {
   "main.jsx": `
     import { createRoot } from "react-dom/client";
-    import { MemoryRouter, Routes, Route } from "react-router";
+    import { MemoryRouter, Routes, Route, Outlet, useNavigate } from "react-router";
     import DriverChargingPage from "./pages/charging/DriverChargingPage.jsx";
     import HostChargingPage from "./pages/charging/HostChargingPage.jsx";
     import HostBookingsPage from "./pages/bookings/HostBookingsPage.jsx";
     import ChargerList from "./pages/chargers/ChargerList.jsx";
     import FoundationPage from "./pages/FoundationPage.jsx";
     import DriverBookingPage from "./pages/bookings/DriverBookingPage.jsx";
+    import { useLayoutEffect, useState } from "react";
+    import SearchSession from "./context/SearchSession.jsx";
     import DiscoveryPage from "./pages/discovery/DiscoveryPage.jsx";
     import MyBookingsPage from "./pages/bookings/MyBookingsPage.jsx";
     import BookingDetailsPage from "./pages/bookings/BookingDetailsPage.jsx";
@@ -21,6 +23,16 @@ export const fixture = {
       address:{city:"Mumbai",state:"Maharashtra"},connectorTypes:["type2"],chargingType:"ac",
       powerKW:7.4, pricePerKWhPaise:850, availabilityStatus:index===2?"offline":"available"
     }));
+    function FinderRoutes() {
+      const navigate = useNavigate();
+      const [generation, setGeneration] = useState(0);
+      useLayoutEffect(() => {
+        window.whLab.back = () => navigate(-1);
+        window.whLab.changeSession = () => setGeneration(n => n + 1);
+        return () => { delete window.whLab.back; delete window.whLab.changeSession; };
+      }, [navigate]);
+      return <SearchSession key={generation}><Outlet/></SearchSession>;
+    }
     const app = createRoot(document.getElementById("root"));
     let sequence = 0;
     const open = path => app.render(
@@ -33,8 +45,10 @@ export const fixture = {
             <ChargerList chargers={fleet} onOpen={(id)=>{window.whLab.opened=id;}}/>
           </main>}/>
           <Route path="/" element={<FoundationPage/>}/>
-          <Route path="/discover" element={<DiscoveryPage/>}/>
-          <Route path="/book/:chargerId" element={<DriverBookingPage/>}/>
+          <Route element={<FinderRoutes/>}>
+            <Route path="/discover" element={<DiscoveryPage/>}/>
+            <Route path="/book/:chargerId" element={<DriverBookingPage/>}/>
+          </Route>
           <Route path="/bookings" element={<MyBookingsPage/>}/>
           <Route path="/bookings/:bookingId" element={<BookingDetailsPage/>}/>
         </Routes>

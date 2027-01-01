@@ -1,4 +1,4 @@
-// Run in the disposable Step 366 snapshot only. No credentials or production API.
+// Run in the disposable Step 367 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -435,6 +435,77 @@ async function exercise(call, watch, port) {
     await fits();
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | charger comparison, energy, sort, focus, price change and removal");
+
+    phase = width + " return from booking without location data";
+    const resume = q(".wh-search-resume");
+    const resumePower = '#wh-filter-options input[min="0.1"]';
+    const resumeSpeed = "#wh-filter-options select:not(.wh-connector-filter)";
+    const resumeStation = '[data-station="'+ "a".repeat(24) +'"] .wh-discovery-card';
+    const resumeLink = q(".wh-back-search");
+    async function reviewFromResults() {
+      await click(resumeStation);
+      await wait(link);
+      await click(".wh-discovery-details a");
+      await wait(resumeLink+'?.textContent.includes("Back to search") && '+q(".wh-reserve-check"));
+      assert.equal(await evaluate(resumeLink+'.getAttribute("href")'),"/discover");
+    }
+    async function checkResume(count) {
+      await wait(resume+'?.textContent.includes("18.6 mi") && '+radiusActive(30));
+      assert.equal(await evaluate(resume+'.textContent.includes("Lowest price")'),true);
+      assert.equal(await evaluate(q(latitude)+'.value==="" && '+q('.wh-discovery-manual input[min="-180"]')+'.value===""'),true);
+      assert.equal(await evaluate(q(".wh-connector-filter")+'.value==="type2" && '+q(resumeSpeed)+'.value==="ac"'),true);
+      assert.equal(await evaluate(q(price)+'.valueAsNumber===8.5 && '+q(resumePower)+'.valueAsNumber===7.4'),true);
+      assert.equal(await evaluate("!"+card+" && !"+link+" && !"+comparison+" && !whLab.mapCount && !whLab.attempts"),true);
+      assert.equal(await evaluate('whLab.gpsCount==='+count+' && '+callCount("nearby")+'==='+count+' && whLab.vehicleReads==='+count),true);
+      assert.equal(await evaluate(q(".wh-discovery-primary")+'.disabled'),true);
+      await fits();
+    }
+    await visit("/discover",gps);
+    await evaluate('whLab.more=true;whLab.updateCharging(20,"mi")');
+    await wait(radiusActive(20));
+    await click(".wh-filter-toggle");
+    await wait(q("#wh-filter-options:not([hidden]) .wh-radius-input"));
+    await click(radiusButton(30));
+    await chooseOption(".wh-connector-filter","type2");
+    await chooseOption(resumeSpeed,"ac");
+    await change(resumePower,"7.4");
+    await change(price,"8.50");
+    await click(".wh-gps");
+    await wait(card+" && "+q(".wh-result-header select"));
+    await chooseOption(".wh-result-header select","price");
+    await wait(card+'.textContent.includes("6.00")');
+    await reviewFromResults();
+    await evaluate('whLab.updateCharging(5,"km")');
+    await click(".wh-back-search");
+    await checkResume(1);
+    await click(".wh-gps");
+    await wait(card+'?.textContent.includes("6.00") && !'+resume);
+    assert.equal(await evaluate(q(".wh-result-header select")+'.value'),"price");
+    const previousQueries = await evaluate('whLab.calls.filter(c=>c.op==="nearby").map(c=>c.args)');
+    assert.equal(previousQueries.length,2);
+    assert.deepEqual(previousQueries[0],previousQueries[1]);
+    assert.equal(previousQueries[1].radiusKm,30);
+    phase = width + " history return and start fresh";
+    await reviewFromResults();
+    await evaluate('whLab.back();true');
+    await checkResume(2);
+    await click(".wh-search-resume button");
+    await wait("!"+resume+" && "+radiusActive(5)+" && "+q(".wh-gps:focus"));
+    assert.equal(await evaluate(q(price)+'.value==="" && '+q(resumeSpeed)+'.value==="" && '+q(".wh-connector-filter")+'.value===""'),true);
+    assert.equal(await evaluate("whLab.gpsCount===2 && "+callCount("nearby")+"===2"),true);
+    await click(".wh-gps");
+    await wait(card+" && "+q(".wh-result-header select"));
+    assert.equal(await evaluate(q(".wh-result-header select")+'.value'),"distance");
+    phase = width + " session separation";
+    await reviewFromResults();
+    await evaluate("whLab.changeSession();true");
+    await wait(resumeLink+'?.textContent.includes("Find chargers") && '+q(".wh-reserve-check"));
+    await click(".wh-back-search");
+    await wait(gps+" && "+radiusActive(5));
+    assert.equal(await evaluate("!"+resume+" && !"+card+" && whLab.gpsCount===3 && !whLab.attempts"),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | search return, history Back, fresh query, reset and session separation");
 
     phase = width + " booking vehicle and date";
     const bookingPath="/book/"+"a".repeat(24);

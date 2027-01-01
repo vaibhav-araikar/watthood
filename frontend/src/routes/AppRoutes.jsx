@@ -1,12 +1,14 @@
 ﻿import { lazy, Suspense } from "react";
 
 import {
+  Outlet,
   createBrowserRouter,
   createRoutesFromElements,
   Route,
   Navigate,
 } from "react-router";
 
+import SearchSession from "../context/SearchSession.jsx";
 import App from "../App.jsx";
 
 import AuthTestPage from "../pages/AuthTestPage.jsx";
@@ -108,14 +110,16 @@ const router = createBrowserRouter(
 
       {/* Protected account settings routes */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/discover" element={<DiscoveryPage />} />
+        <Route element={<SearchSession><Outlet /></SearchSession>}>
+          <Route path="/discover" element={<DiscoveryPage />} />
+          <Route path="/book/:chargerId" element={<DriverBookingPage />} />
+        </Route>
         <Route path="/notifications" element={<NotificationCenterPage />} />
         <Route path="/host/bookings/:bookingId/charging" element={<HostChargingPage />} />
         <Route path="/host/bookings" element={<HostBookingsPage />} />
         <Route path="/bookings" element={<MyBookingsPage />} />
         <Route path="/bookings/:bookingId/charging" element={<DriverChargingPage />} />
         <Route path="/bookings/:bookingId" element={<BookingDetailsPage />} />
-        <Route path="/book/:chargerId" element={<DriverBookingPage />} />
         <Route path="/account" element={<AccountLayout />}>
           <Route index element={<Navigate to="profile" replace />} />
 

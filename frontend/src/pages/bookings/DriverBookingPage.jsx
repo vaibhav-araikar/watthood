@@ -9,6 +9,7 @@ import {
   readSlots, requestBody, receipt, statusLabels, submissionOutcome, MIN_LEAD,
 } from "../../utils/bookingReview.js";
 import { initialChoice, requestedPlug } from "../../utils/vehiclePlugs.js";
+import { useSearchSession } from "../../context/SearchSession.jsx";
 import useAuth from "../../hooks/useAuth.js";
 import "./DriverBookingPage.css";
 
@@ -24,6 +25,7 @@ export default function DriverBookingPage() {
 
 function BookingForm({ chargerId, reload }) {
   const location = useLocation();
+  const searchSession = useSearchSession();
   const [requested] = useState(() => requestedPlug(location.state));
   const [charger, setCharger] = useState(null);
   const [vehicles, setVehicles] = useState([]);
@@ -192,7 +194,8 @@ function BookingForm({ chargerId, reload }) {
   }
 
   return <main className="wh-reserve">
-    <header><Link to="/discover"><ArrowLeft size={18} aria-hidden="true"/> Find chargers</Link>
+    <header><Link className="wh-back-search" to="/discover"><ArrowLeft size={18} aria-hidden="true"/>
+      {searchSession?.previous ? "Back to search" : "Find chargers"}</Link>
       <Link to="/bookings">My bookings <ArrowRight size={16} aria-hidden="true"/></Link></header>
     <h1>{result ? "Booking status" : "Book a charging slot"}</h1>
     {!charger && !error && <p role="status">Loading charger and vehicles…</p>}

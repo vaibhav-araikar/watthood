@@ -124,3 +124,24 @@
 .wh-ev-group, .wh-ev-message { display: grid; gap: 8px; }
 .wh-ev-group button { flex: 1 1 auto; }
 .wh-ev-message { padding-bottom: 10px; }
+
+.wh-search-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid #32654a;
+  background: #10291e;
+}
+.wh-search-resume > div { flex: 1 1 205px; min-width: 0; }
+.wh-search-resume strong { color: #9bf6c0; font-size: 15px; }
+.wh-search-resume p { font-size: 13px; margin-top: 4px; }
+.wh-search-resume p:first-of-type { color: #f3fff7; font-weight: 650; }
+.wh-discovery .wh-search-resume button {
+  flex: 1 0 auto;
+  border-color: #427454;
+  background: transparent;
+  font-size: 13px;
+}
