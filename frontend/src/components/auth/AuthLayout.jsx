@@ -7,11 +7,12 @@ import {
   MapPin,
   ShieldCheck,
 } from "lucide-react";
+import { discoveryReturn } from "../../utils/discoveryReturn.js";
 import "./AuthLayout.css";
 
 // Common layout for authentication pages
 const AuthLayout = ({ children }) => {
-  const { pathname } = useLocation();
+  const { pathname, state, key } = useLocation();
   const navigate = useNavigate();
   const timer = useRef(null);
   const [leavingPath, setLeavingPath] = useState(null);
@@ -22,7 +23,7 @@ const AuthLayout = ({ children }) => {
       clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [pathname]);
+  }, [pathname, key]);
 
   // Animate ordinary login/register link clicks, then navigate.
   const handleSwitch = (event) => {
@@ -44,11 +45,11 @@ const AuthLayout = ({ children }) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     event.preventDefault();
     if (timer.current !== null) return;
-    setLeavingPath(pathname);
+    setLeavingPath(key);
     timer.current = setTimeout(() => {
       timer.current = null;
       setLeavingPath(null);
-      navigate(target);
+      navigate(target, { state: discoveryReturn(state) });
     }, 160);
   };
 
@@ -107,7 +108,7 @@ const AuthLayout = ({ children }) => {
             <div onClickCapture={handleSwitch}>
               <div
                 key={pathname}
-                className={`wh-auth-stage wh-${direction} ${leavingPath === pathname ? "wh-leaving" : ""}`}
+                className={`wh-auth-stage wh-${direction} ${leavingPath === key ? "wh-leaving" : ""}`}
               >
                 {children ?? <Outlet />}
               </div>

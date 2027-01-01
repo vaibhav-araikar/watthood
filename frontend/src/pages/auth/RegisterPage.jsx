@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import {
   UserRound,
   Mail,
@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   CheckCircle2,
 } from "lucide-react";
+import { afterSignIn, discoveryReturn } from "../../utils/discoveryReturn.js";
 import useAuth from "../../hooks/useAuth.js";
 import { registerUser, getAuthError } from "../../services/auth.service.js";
 import {
@@ -25,6 +26,7 @@ import {
 import "./RegisterPage.css";
 
 const RegisterPage = () => {
+  const intent = discoveryReturn(useLocation().state);
   const { isLoading, isAuthenticated, isVerified } = useAuth();
   const [country, setCountry] = useState("IN");
   const [formData, setFormData] = useState({
@@ -107,7 +109,7 @@ const RegisterPage = () => {
 
   // Redirect authenticated users
   if (isAuthenticated)
-    return <Navigate to={isVerified ? "/" : "/verify"} replace />;
+    return <Navigate {...afterSignIn(isVerified, intent)} replace />;
 
   // Display successful registration
   if (isRegistered)
@@ -115,8 +117,8 @@ const RegisterPage = () => {
       <div className="wh-auth-success">
         <CheckCircle2 size={56} />
         <h2>Account created!</h2>
-        <p>Sign in to verify your email address.</p>
-        <Link data-auth-switch to="/login" className="wh-auth-button">
+        <p>{intent ? "Sign in and verify your email to find nearby chargers." : "Sign in to verify your email address."}</p>
+        <Link data-auth-switch state={intent} to="/login" className="wh-auth-button">
           Continue to sign in <ArrowRight size={18} />
         </Link>
       </div>
@@ -127,7 +129,7 @@ const RegisterPage = () => {
       {/* Registration heading */}
       <div className="wh-auth-heading">
         <h2>Create your account</h2>
-        <p>Start your journey with WattHood.</p>
+        <p>{intent ? "Create an account to find nearby chargers." : "Start your journey with WattHood."}</p>
       </div>
 
       {/* Registration error message */}
@@ -251,7 +253,7 @@ const RegisterPage = () => {
       {/* Login link */}
       <p className="wh-auth-switch">
         Already have an account?{" "}
-        <Link data-auth-switch to="/login" className="wh-auth-link">
+        <Link data-auth-switch state={intent} to="/login" className="wh-auth-link">
           Sign in
         </Link>
       </p>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { Mail, LockKeyhole, ArrowRight, LoaderCircle } from "lucide-react";
+import { afterSignIn, discoveryReturn } from "../../utils/discoveryReturn.js";
 import useAuth from "../../hooks/useAuth.js";
 import { getAuthError } from "../../services/auth.service.js";
 import {
@@ -14,7 +15,7 @@ import AuthSuccessNotice from "../../components/auth/AuthSuccessNotice.jsx";
 import "./LoginPage.css";
 
 const LoginPage = () => {
-  const destination = useLocation().state?.findCharger === true ? "/discover" : "/";
+  const intent = discoveryReturn(useLocation().state);
   const {
     login,
     isAuthenticated,
@@ -95,14 +96,14 @@ const LoginPage = () => {
 
   // Redirect authenticated users
   if (isAuthenticated)
-    return <Navigate to={isVerified ? destination : "/verify"} replace />;
+    return <Navigate {...afterSignIn(isVerified, intent)} replace />;
 
   return (
     <div className="wh-login-page">
       {/* Login heading */}
       <div className="wh-auth-heading">
         <h2>Welcome back</h2>
-        <p>Sign in to your WattHood account.</p>
+        <p>{intent ? "Sign in to find nearby chargers." : "Sign in to your WattHood account."}</p>
       </div>
 
       {/* Display successful authentication operations */}
@@ -178,7 +179,7 @@ const LoginPage = () => {
 
         {/* Forgot password link */}
         <div className="wh-auth-forgot">
-          <Link to="/forgot-password" className="wh-auth-link">
+          <Link state={intent} to="/forgot-password" className="wh-auth-link">
             Forgot password?
           </Link>
         </div>
@@ -205,7 +206,7 @@ const LoginPage = () => {
       {/* Registration link */}
       <p className="wh-auth-switch">
         New to WattHood?{" "}
-        <Link data-auth-switch to="/register" className="wh-auth-link">
+        <Link data-auth-switch state={intent} to="/register" className="wh-auth-link">
           Create account
         </Link>
       </p>

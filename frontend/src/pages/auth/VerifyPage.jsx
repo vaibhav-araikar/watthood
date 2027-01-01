@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { ShieldCheck, Mail, ArrowRight, LoaderCircle } from "lucide-react";
 
+import { afterSignIn, discoveryReturn } from "../../utils/discoveryReturn.js";
 import useAuth from "../../hooks/useAuth.js";
 import { getAccessToken } from "../../utils/authStore.js";
 import { requestOtp, verifyOtp } from "../../services/otp.service.js";
@@ -317,6 +318,7 @@ const VerificationForm = ({ user, restoreSession, logout }) => {
 };
 
 const VerifyPage = () => {
+  const intent = discoveryReturn(useLocation().state);
   const {
     user,
     status,
@@ -360,7 +362,7 @@ const VerifyPage = () => {
         </button>
 
         <p className="wh-auth-switch">
-          <Link className="wh-auth-link" to="/login">
+          <Link className="wh-auth-link" state={intent} to="/login">
             Back to sign in
           </Link>
         </p>
@@ -369,11 +371,11 @@ const VerifyPage = () => {
   }
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={intent} replace />;
   }
 
   if (isVerified) {
-    return <Navigate to="/" replace />;
+    return <Navigate {...afterSignIn(isVerified, intent)} replace />;
   }
 
   return (

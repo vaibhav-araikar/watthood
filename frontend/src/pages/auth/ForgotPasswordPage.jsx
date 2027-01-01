@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { discoveryReturn } from "../../utils/discoveryReturn.js";
 
 import {
   Zap,
@@ -18,6 +19,7 @@ import { forgotPassword, getAuthError } from "../../services/auth.service.js";
 import "./ForgotPasswordPage.css";
 
 const ForgotPasswordPage = () => {
+  const intent = discoveryReturn(useLocation().state);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -156,7 +158,7 @@ const ForgotPasswordPage = () => {
             </div>
           )}
 
-          <Link to="/login" className="wh-forgot-back">
+          <Link state={intent} to="/login" className="wh-forgot-back">
             <ArrowLeft size={17} />
             Back to sign in
           </Link>

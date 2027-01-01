@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 
 import { LoaderCircle, ShieldAlert } from "lucide-react";
 
+import { fromProtectedPage } from "../utils/discoveryReturn.js";
 import useAuth from "../hooks/useAuth.js";
 
 import SessionQueryProvider from "../context/SessionQueryProvider.jsx";
@@ -71,12 +72,12 @@ const ProtectedRoute = ({ verifiedOnly = true }) => {
 
   // Redirect unauthenticated users
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace state={pathname === "/discover" ? { findCharger: true } : null} />;
+    return <Navigate to="/login" replace state={fromProtectedPage(pathname)} />;
   }
 
   // Redirect users with unverified email
   if (verifiedOnly && !isVerified) {
-    return <Navigate to="/verify" replace />;
+    return <Navigate to="/verify" replace state={fromProtectedPage(pathname)} />;
   }
 
   // Isolate protected components between authentication sessions
