@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { CarFront, ChevronDown, X, ArrowLeft, ArrowRight, ChevronRight, MapPin, Map as MapIcon, LocateFixed, Search, SlidersHorizontal, Zap } from "lucide-react";
+import { ArrowLeftRight, CarFront, ChevronDown, X, ArrowLeft, ArrowRight, ChevronRight, MapPin, Map as MapIcon, LocateFixed, Search, SlidersHorizontal, Zap } from "lucide-react";
 import { discoveryRequest } from "../../utils/authStore.js";
 import { CONNECTORS } from "../../utils/charger.js";
 import useAuth from "../../hooks/useAuth.js";
@@ -12,6 +12,7 @@ import { position, searchParams, priceLabel, sameListing } from "../../utils/dis
 import { filterCount, locateOnce, nearbyList, ranked, requestError } from "../../utils/nearby.js";
 import { canBookPlug, matchesFilter, plugHint } from "../../utils/vehiclePlugs.js";
 import VehiclePlugPicker from "./VehiclePlugPicker.jsx";
+import ChargerCompare from "./ChargerCompare.jsx";
 import PlaceSearch from "./PlaceSearch.jsx";
 import DiscoveryMap from "./DiscoveryMap.jsx";
 import "./DiscoveryPage.css";
@@ -51,6 +52,8 @@ export default function DiscoveryPage() {
   const [plugOpen, setPlugOpen] = useState(false);
   const dismissPlugs = useCallback(() => setPlugOpen(false), []);
   const plugTrigger = useRef(null);
+  const [comparing, setComparing] = useState(false);
+  const compareOrigin = useRef(null), compareToggle = useRef(null);
   const [order, setOrder] = useState("distance");
   const formRef = useRef(null), searchRef = useRef(null), detailRef = useRef(null);
   const currentList = useRef(null), mounted = useRef(false), locationVersion = useRef(0);
@@ -96,6 +99,7 @@ export default function DiscoveryPage() {
     setLocationLabel(old => old === "Finding location…" ? "" : old);
   }
   function clearDetails() {
+    compareOrigin.current = null;
     pendingDetail.current = null;
     detailRef.current?.abort();
     detailRef.current = null;
@@ -105,6 +109,7 @@ export default function DiscoveryPage() {
     setDetailBusy(false);
   }
   function clearResults() {
+    setComparing(false);
     setPlugOpen(false);
     currentList.current = null;
     searchRef.current?.abort();
@@ -212,18 +217,21 @@ export default function DiscoveryPage() {
       }
     }
   }
-  async function select(id) {
+  async function select(id, origin = null) {
     if (!mounted.current || currentList.current !== chargers || !searched || searchRef.current) return;
     const card = chargers.find(c => c._id === id);
     if (!card) return;
     if (pendingDetail.current === id || (id === selected && (details || detailBusy))) { panel.current?.focus(); return; }
     clearDetails();
+    compareOrigin.current = origin;
     const controller = new AbortController();
     pendingDetail.current = id;
     detailRef.current = controller;
     setSelected(id);
     setDetailBusy(true);
     function removeStale(message) {
+      setComparing(false);
+      compareOrigin.current = null;
       setSelected(null);
       setDetailError(message);
       const remaining = chargers.filter(c => c._id !== id);
@@ -273,14 +281,16 @@ export default function DiscoveryPage() {
     search(null, center, wider.filters);
   }
   function closePanel() {
-    const old = selected;
+    const old = selected, origin = compareOrigin.current;
     clearDetails();
     const list = resultArea.current;
     requestAnimationFrame(() => {
-      if (old) list?.querySelector('[data-station="'+old+'"] button')?.focus();
+      if (origin?.isConnected) origin.focus();
+      else if (old) list?.querySelector('[data-station="'+old+'"] button')?.focus();
       else list?.focus();
     });
   }
+  const ordered = ranked(chargers, order);
   const mapPick = point => { setPlaceOpen(false); chooseLocation(point); };
   return <main className="wh-discovery">
     <header>
@@ -378,6 +388,23 @@ export default function DiscoveryPage() {
           </select>}
         </div>
         {searched && <p className="wh-results-range">Within {radius}{filters.connector && " · " + CONNECTORS[filters.connector]} · Approximate distances</p>}
+        {searched && chargers.length > 1 && <div className="wh-compare-tools"
+          hidden={Boolean(selected || detailError)}
+          onKeyDown={event => {
+            if (comparing && event.key === "Escape" && event.target.tagName !== "SELECT") {
+              setComparing(false);
+              compareToggle.current?.focus();
+            }
+          }}>
+          <button type="button" className="wh-compare-toggle" ref={compareToggle}
+            aria-expanded={comparing} aria-controls="wh-comparison" onClick={() => setComparing(v => !v)}>
+            <ArrowLeftRight size={17} aria-hidden="true"/>
+            {comparing ? "Close comparison" : "Compare chargers"}
+          </button>
+          <div id="wh-comparison" hidden={!comparing}>
+            {comparing && <ChargerCompare listings={ordered} unit={unit} onView={select}/>}
+          </div>
+        </div>}
         {busy ? <p role="status" className="wh-discovery-empty">Looking for chargers…</p> : !searched ?
           <div className="wh-discovery-empty"><MapPin size={30} aria-hidden="true"/><strong>Where are you charging?</strong>
             <p>Search near you or pick a place. You can compare connectors, power and rates before you book.</p></div>
@@ -390,7 +417,7 @@ export default function DiscoveryPage() {
         {(selected || detailError) && <div ref={panel} tabIndex={-1} className="wh-detail-panel">
           {detailBusy && <p role="status">Loading charger details…</p>}
           {detailError && <><p role="alert">{detailError}</p>
-            <button type="button" onClick={() => selected ? select(selected) : search(null)}>Try again</button></>}
+            <button type="button" onClick={() => selected ? select(selected, compareOrigin.current) : search(null)}>Try again</button></>}
           {details && <article className="wh-discovery-details">
             <h3>{details.city} · {details.powerKW} kW {details.chargingType.toUpperCase()}</h3>
             <p>{connectorLabel(details)} · {listingDistance(details.distanceBandKm, unit)}</p>
@@ -402,7 +429,7 @@ export default function DiscoveryPage() {
           </article>}
           <button type="button" className="wh-back-results" onClick={closePanel}>Back to results</button>
         </div>}
-        {ranked(chargers, order).map(c => <div key={c._id} data-station={c._id}>
+        {ordered.map(c => <div key={c._id} data-station={c._id}>
           <Listing card={c} unit={unit} expanded={selected===c._id} onClick={() => select(c._id)}/>
         </div>)}
         <p className="wh-discovery-note">GPS searches use a rounded location. Charger pins are approximate. Check the final price and slot before booking.</p>

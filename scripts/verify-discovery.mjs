@@ -1,4 +1,4 @@
-// Run in the disposable Step 365 snapshot only. No credentials or production API.
+// Run in the disposable Step 366 snapshot only. No credentials or production API.
 import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -371,6 +371,70 @@ async function exercise(call, watch, port) {
     await fits();
     assert.deepEqual(watch.issues(),[]);
     console.log("PASS | "+width+"px | saved EV plugs, vehicle recheck, retry, late results and unsupported connectors");
+
+    phase = width + " compare energy for two chargers";
+    await visit("/discover",q(".wh-gps"));
+    const comparison = q(".wh-compare");
+    const compareToggle = ".wh-compare-toggle";
+    const viewB = '[data-view-side="B"]';
+    const sideB = '[data-side="B"]';
+    const message = q(".wh-compare-totals p");
+    async function chooseOption(selector, value) {
+      await evaluate('(()=>{const el='+q(selector)+';el.value='+JSON.stringify(value)+
+        ';el.dispatchEvent(new Event("change",{bubbles:true}))})()');
+    }
+    await evaluate("whLab.more=true;whLab.third=true");
+    await click(".wh-gps");
+    await wait(q(compareToggle));
+    assert.equal(await evaluate("!"+comparison),true);
+    await click(compareToggle);
+    await wait(message+'?.textContent.includes("25.00 less for 10 kWh")');
+    assert.equal(await evaluate('Array.from(document.querySelectorAll(".wh-compare button,.wh-compare select")).every(el=>el.getBoundingClientRect().width>=44 && el.getBoundingClientRect().height>=44)'),true);
+    assert.equal(await evaluate(q(sideB)+'.options[0].disabled'),true);
+    await fits();
+    await click('[data-kwh="20"]');
+    await wait(message+'?.textContent.includes("50.00 less for 20 kWh")');
+    await chooseOption(sideB,"f".repeat(24));
+    await wait(message+'?.textContent.includes("5.00 less for 20 kWh")');
+    await chooseOption(".wh-result-header select","price");
+    await wait(card+'?.textContent.includes("6.00")');
+    assert.equal(await evaluate(q(sideB)+'.value'),"f".repeat(24));
+    assert.equal(await evaluate(message+'.textContent.startsWith("A costs")'),true);
+    assert.equal(await evaluate(comparison+'.textContent.includes("CCS 2") && !'+comparison+'.querySelector("a")'),true);
+    assert.equal(await evaluate("whLab.calls.length===1 && whLab.gpsCount===1 && !whLab.mapCount && !whLab.vehicleReads"),true);
+    await fits();
+    phase = width + " compare then view current details";
+    await click(viewB);
+    await wait(link);
+    assert.equal(await evaluate(link+'.getAttribute("href")'),"/book/"+"f".repeat(24));
+    assert.equal(await evaluate("whLab.calls.at(-1).op"),"details");
+    await click(".wh-back-results");
+    await wait(q(viewB+":focus"));
+    assert.equal(await evaluate(q('[data-kwh="20"]')+'.getAttribute("aria-pressed")'),"true");
+    await chooseOption(sideB,"c".repeat(24));
+    await wait(message+'?.textContent.includes("50.00 less for 20 kWh")');
+    await evaluate("whLab.changed=true");
+    await click(viewB);
+    await wait(q('.wh-detail-panel [role="alert"]')+'?.textContent.includes("changed")');
+    assert.equal(await evaluate("!"+link+" && !"+comparison+' && document.querySelectorAll(".wh-discovery-card").length===2'),true);
+    await click(".wh-back-results");
+    await wait(q(".wh-compare-tools:not([hidden]) .wh-compare-toggle"));
+    await click(compareToggle);
+    await wait(message+'?.textContent.includes("2.50 less for 10 kWh")');
+    assert.equal(await evaluate('!'+q(sideB)),true);
+    await fits();
+    phase = width + " compare reset and listing removal";
+    await evaluate("whLab.changed=false;whLab.third=false;whLab.removed=true");
+    await submit();
+    await wait(q(compareToggle)+" && !"+comparison+" && "+callCount("nearby")+"===2");
+    await click(compareToggle);
+    await wait(message+'?.textContent.startsWith("A costs")');
+    await click('[data-view-side="A"]');
+    await wait(q('.wh-detail-panel [role="alert"]')+'?.textContent.includes("no longer available")');
+    assert.equal(await evaluate("!"+link+" && !"+comparison+" && !"+q(compareToggle)+" && !whLab.attempts"),true);
+    await fits();
+    assert.deepEqual(watch.issues(),[]);
+    console.log("PASS | "+width+"px | charger comparison, energy, sort, focus, price change and removal");
 
     phase = width + " booking vehicle and date";
     const bookingPath="/book/"+"a".repeat(24);

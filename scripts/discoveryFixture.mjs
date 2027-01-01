@@ -119,15 +119,24 @@ export const fixture = {
       // Deliberately settle a response even after a UI cancellation.
       return new Promise(resolve => { finish = resolve; });
     }
+    const second = {...listing, _id:"c".repeat(24), powerKW:22, distanceBandKm:3, pricePerKWhPaise:600};
+    const third = {...listing, _id:"f".repeat(24), city:"Navi Mumbai", chargingType:"dc", connectorTypes:["ccs2"],
+      powerKW:60, distanceBandKm:5, pricePerKWhPaise:875};
     export function discoveryRequest(op, args, signal) {
       lab.calls.push({op,args});
       if (op === "nearby") {
         if (lab.problem) throw Object.assign(Error(),{response:{status:lab.problem}});
         const items = [{...listing, connectorTypes: lab.otherOnly ? ["other"] : listing.connectorTypes, distanceBandKm:2}];
-        if (lab.more) items.push({...listing, _id:"c".repeat(24), powerKW:22, distanceBandKm:3, pricePerKWhPaise:600});
+        if (lab.more) items.push({...second});
+        if (lab.third) items.push({...third});
         const matching = args.connector && !lab.wrongPlug ? items.filter(c => c.connectorTypes.includes(args.connector)) : items;
         return reply(op, lab.empty ? [] : matching, signal);
       }
+      if (op === "details" && lab.more && args === second._id) {
+        if (lab.removed) throw Object.assign(Error(),{response:{status:404}});
+        return reply(op, {...second,pricePerKWhPaise:lab.changed ? 601 : 600}, signal);
+      }
+      if (op === "details" && lab.third && args === third._id) return reply(op, {...third}, signal);
       if (op === "details" && args === listing._id) {
         return reply(op, {...listing, connectorTypes:lab.otherOnly ? ["other"] : listing.connectorTypes, pricePerKWhPaise:lab.changed ? 851 : 850}, signal);
       }
