@@ -94,3 +94,14 @@
   .wh-discovery-locationbar button:not(.wh-gps) svg { display: none; }
   .wh-discovery .wh-discovery-card { padding: 12px; }
 }
+
+.wh-radius-options { grid-column: 1 / -1; min-width: 0; display: grid; gap: 8px; }
+.wh-radius-title { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; font-size: 14px; }
+.wh-radius-options span { color: var(--wh-muted); font-size: 12px; }
+.wh-radius-options [role=group] { display: grid; gap: 6px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.wh-discovery .wh-radius-options button { padding: 8px 2px; font-variant-numeric: tabular-nums; }
+.wh-discovery .wh-radius-options button[aria-pressed=true] { color: #08170f; background: var(--wh-green); }
+@media (max-width: 350px) {
+  .wh-radius-options [role=group] { gap: 4px; }
+  .wh-discovery .wh-radius-options button { font-size: 13px; }
+}

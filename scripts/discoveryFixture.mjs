@@ -49,7 +49,21 @@ export const fixture = {
   `,
   "pages/charging/BookingContact.jsx": "export default function NoLiveContact(){ return null; }",
   "components/account/FoundationAccountNav.jsx": "export default function Account(){ return null; }",
-  "hooks/useAuth.js": `export default function useAuth(){
+  "hooks/useAuth.js": `
+    import { useSyncExternalStore } from "react";
+    const listeners = new Set();
+    let preferences = null;
+    function subscribe(update) {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    }
+    function snapshot() { return preferences; }
+    function updateCharging(searchRadiusKm, distanceUnit) {
+      preferences = {charging:{searchRadiusKm, distanceUnit}};
+      for(const update of listeners) update();
+    }
+    export default function useAuth(){
+    const accountPreferences = useSyncExternalStore(subscribe, snapshot);
     if(window.whLab.trip) {
       const host=window.whLab.role==='host';
       return {user:{id:host?'test-host':'test-driver',role:host?'verified_host':'driver'},isVerified:true,sessionGeneration:1};
@@ -64,7 +78,8 @@ export const fixture = {
     if (window.location.pathname.startsWith('/bookings')) {
       return {user:{id:'test-driver',role:'driver'},isVerified:true,sessionGeneration:1};
     }
-    return {user:{id:'test-driver'}};
+    window.whLab.updateCharging = updateCharging;
+    return {user:{id:'test-driver'}, accountPreferences};
   }`,
   "utils/authStore.js": `
     const stage = new URLSearchParams(window.location.search).get('stage')||'ready';

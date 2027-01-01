@@ -8,8 +8,10 @@ export function searchPoint(coords) {
   return { lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)) };
 }
 
-export function filterCount(filters) {
-  return Object.keys(defaultFilters).filter(k => filters[k] !== defaultFilters[k]).length;
+export function filterCount(filters, preferredKm = Number(defaultFilters.radiusKm)) {
+  return Object.keys(defaultFilters).filter(k => k === "radiusKm"
+    ? Number(filters.radiusKm) !== preferredKm
+    : filters[k] !== defaultFilters[k]).length;
 }
 
 export function ranked(list, order) {

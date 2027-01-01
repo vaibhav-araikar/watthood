@@ -3,21 +3,24 @@ import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, MapPin, Map as MapIcon, LocateFixed, Search, SlidersHorizontal, Zap } from "lucide-react";
 import { discoveryRequest } from "../../utils/authStore.js";
 import { CONNECTORS } from "../../utils/charger.js";
-import { defaultFilters, position, searchParams, priceLabel, sameListing } from "../../utils/discovery.js";
+import useAuth from "../../hooks/useAuth.js";
+import {
+  chooseRadius, editRadius, listingDistance, radiusChoices, radiusError,
+  radiusLabel, savedSearch, widerSearch,
+} from "../../utils/discoveryRadius.js";
+import { position, searchParams, priceLabel, sameListing } from "../../utils/discovery.js";
 import { filterCount, locateOnce, nearbyList, ranked, requestError } from "../../utils/nearby.js";
 import PlaceSearch from "./PlaceSearch.jsx";
 import DiscoveryMap from "./DiscoveryMap.jsx";
 import "./DiscoveryPage.css";
 
 const connectorLabel = c => c.connectorTypes.map(k => CONNECTORS[k]).join(" · ");
-const distance = c => c.distanceBandKm === 0 ? "Same approximate area" : `Within ~${c.distanceBandKm} km`;
-
-function Listing({ card, expanded, onClick }) {
+function Listing({ card, expanded, onClick, unit }) {
   return <button type="button" className="wh-discovery-card" aria-expanded={expanded} onClick={onClick}>
     <span className="wh-station-icon"><Zap aria-hidden="true" size={22}/></span>
     <span className="wh-station-copy">
       <strong>{card.city}</strong>
-      <span>{distance(card)}</span>
+      <span>{listingDistance(card.distanceBandKm, unit)}</span>
       <span className="wh-station-spec">{card.chargingType.toUpperCase()} · {card.powerKW} kW · {connectorLabel(card)}</span>
       <b>{priceLabel(card.pricePerKWhPaise)}</b>
     </span>
@@ -27,7 +30,15 @@ function Listing({ card, expanded, onClick }) {
 
 export default function DiscoveryPage() {
   const [coords, setCoords] = useState({lat:"",lng:""});
-  const [filters, setFilters] = useState(defaultFilters);
+  const { accountPreferences } = useAuth();
+  // Follow saved settings until the first interaction. An in-flight search,
+  // GPS prompt or edited field keeps its own units until an explicit reset.
+  const [draft, setDraft] = useState(null);
+  const current = draft ?? savedSearch(accountPreferences);
+  const { filters, unit, preferredKm, radiusText } = current;
+  const radius = radiusLabel(Number(filters.radiusKm), unit);
+  const wider = widerSearch(current);
+  const keepSearch = () => setDraft(previous => previous ?? current);
   const [center, setCenter] = useState(null), [chargers, setChargers] = useState([]);
   const [selected, setSelected] = useState(null), [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false), [searched, setSearched] = useState(false);
@@ -39,7 +50,7 @@ export default function DiscoveryPage() {
   const formRef = useRef(null), searchRef = useRef(null), detailRef = useRef(null);
   const currentList = useRef(null), mounted = useRef(false), locationVersion = useRef(0);
   const pendingDetail = useRef(null), cancelGPS = useRef(null), panel = useRef(null), resultArea = useRef(null), manual = useRef(null);
-  const count = filterCount(filters);
+  const count = filterCount(filters, preferredKm);
   // The first tap may arrive before passive effects, especially with cached permissions.
   useLayoutEffect(() => {
     mounted.current = true;
@@ -99,6 +110,7 @@ export default function DiscoveryPage() {
     setSearched(false);
   }
   function chooseLocation(p, label = "Selected map area") {
+    keepSearch();
     cancelLookup();
     clearResults();
     const point = position(p?.lat, p?.lng);
@@ -109,6 +121,7 @@ export default function DiscoveryPage() {
     return point;
   }
   function editCoordinate(key, value) {
+    keepSearch();
     cancelLookup();
     clearResults();
     setCenter(null);
@@ -116,6 +129,7 @@ export default function DiscoveryPage() {
     setCoords(old => ({...old,[key]:value}));
   }
   function startLookup() {
+    keepSearch();
     cancelLookup();
     const version = locationVersion.current;
     clearResults();
@@ -149,6 +163,7 @@ export default function DiscoveryPage() {
   async function search(e, override, nextFilters = filters) {
     e?.preventDefault();
     if (!override && (locating || searchRef.current)) return;
+    keepSearch();
     cancelLookup();
     clearResults();
     if (Array.from(formRef.current?.elements ?? []).some(el => el.validity?.badInput && !(override && manual.current?.contains(el)))) {
@@ -158,6 +173,11 @@ export default function DiscoveryPage() {
     }
     const p = override || position(coords.lat, coords.lng);
     if (!p) { setError("Use your location, choose a place or select a point on the map first."); return; }
+    if (!nextFilters.radiusKm) {
+      setFiltersOpen(true);
+      setError(radiusError(unit));
+      return;
+    }
     let params;
     try { params = searchParams(p, nextFilters); }
     catch (err) { setFiltersOpen(true); setError(err.message); return; }
@@ -217,22 +237,25 @@ export default function DiscoveryPage() {
       }
     }
   }
-  function field(key, value) {
+  function changeSearch(next) {
     cancelLookup();
     clearResults();
-    setFilters(old => ({...old,[key]:value}));
+    setDraft(next);
+  }
+  function field(key, value) {
+    changeSearch({ ...current, filters: { ...filters, [key]: value } });
   }
   function resetFilters() {
     if (!filtersOpen) formRef.current?.scrollIntoView({block:"start",behavior:"instant"});
     cancelLookup();
     clearResults();
-    setFilters(defaultFilters);
+    setDraft(null);
     setFiltersOpen(true);
   }
   function expandRadius() {
-    const next = {...filters,radiusKm:String(Math.min(50,Number(filters.radiusKm)*2))};
-    setFilters(next);
-    search(null,center,next);
+    if (!wider || searchRef.current) return;
+    setDraft(wider);
+    search(null, center, wider.filters);
   }
   function closePanel() {
     const old = selected;
@@ -278,14 +301,34 @@ export default function DiscoveryPage() {
             </div>
           </details>
           <div id="wh-filter-options" className="wh-discovery-filtergrid" hidden={!filtersOpen}>
-            <label>Radius (km)<input type="number" inputMode="decimal" min="1" max="50" step="any" required value={filters.radiusKm} onChange={e => field("radiusKm",e.target.value)}/></label>
+            <div className="wh-radius-options">
+              <div className="wh-radius-title">
+                <strong>Search radius ({unit})</strong>
+                <span>Default {radiusLabel(preferredKm, unit)}</span>
+              </div>
+              <div role="group" aria-label={"Quick radius in " + (unit === "mi" ? "miles" : "kilometres")}>
+                {radiusChoices.map(km => {
+                  const label = radiusLabel(km, unit);
+                  return <button key={km} type="button" data-radius-km={km}
+                    aria-label={label} aria-pressed={Number(filters.radiusKm) === km}
+                    onClick={() => changeSearch(chooseRadius(current, km))}>
+                    {label.split(" ")[0]}
+                  </button>;
+                })}
+              </div>
+              {unit === "mi" && <span>Approximate miles{radius ? " · " + Number(Number(filters.radiusKm).toFixed(3)) + " km search" : ""}</span>}
+            </div>
+            <label>Radius ({unit})<input className="wh-radius-input" type="number" inputMode="decimal"
+              min={unit === "mi" ? "0.6" : "1"} max={unit === "mi" ? "31.1" : "50"}
+              step="any" required value={radiusText} onFocus={keepSearch}
+              onChange={e => changeSearch(editRadius(current, e.target.value))}/></label>
             <label>Connector<select value={filters.connector} onChange={e => field("connector",e.target.value)}><option value="">Any connector</option>{Object.entries(CONNECTORS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label>Charging type<select value={filters.chargingType} onChange={e => field("chargingType",e.target.value)}><option value="">Any type</option><option value="ac">AC</option><option value="dc">DC</option></select></label>
             <label>Min. power (kW)<input type="number" inputMode="decimal" min="0.1" max="500" step="any" value={filters.minPowerKW} onChange={e => field("minPowerKW",e.target.value)}/></label>
             <label>Max ₹/kWh<input type="number" inputMode="decimal" min="0.01" max="100" step="0.01" value={filters.maxPrice} onChange={e => field("maxPrice",e.target.value)}/></label>
-            <button type="button" onClick={resetFilters}>Reset filters</button>
+            <button type="button" className="wh-reset-filters" onClick={resetFilters}>Reset filters</button>
           </div>
-          <button className="wh-discovery-primary" type="submit" disabled={busy || locating || (!coords.lat && !coords.lng && !center)}>{busy ? "Searching…" : error && center ? "Try again" : "Search chargers"}</button>
+          <button className="wh-discovery-primary" type="submit" disabled={busy || locating || (!coords.lat && !coords.lng && !center)}>{busy ? "Searching…" : error && center ? "Try again" : radius ? "Search chargers · " + radius : "Search chargers"}</button>
           {error && <p role="alert" className="wh-discovery-error">{error}</p>}
         </form>
         {mapOpen && <DiscoveryMap center={center} chargers={chargers} selectedId={selected} onSelect={select} onLocation={mapPick}
@@ -298,15 +341,15 @@ export default function DiscoveryPage() {
             <option value="distance">Nearest</option><option value="price">Lowest price</option><option value="power">Most power</option>
           </select>}
         </div>
-        {searched && <p className="wh-results-range">Within {filters.radiusKm} km · Approximate distances</p>}
+        {searched && <p className="wh-results-range">Within {radius} · Approximate distances</p>}
         {busy ? <p role="status" className="wh-discovery-empty">Looking for chargers…</p> : !searched ?
           <div className="wh-discovery-empty"><MapPin size={30} aria-hidden="true"/><strong>Where are you charging?</strong>
             <p>Search near you or pick a place. You can compare connectors, power and rates before you book.</p></div>
           : !chargers.length && !detailError ? <div className="wh-discovery-empty">
             <strong>No chargers in this search</strong>
             <p>Try a wider area or remove a filter.</p>
-            {Number(filters.radiusKm)<50 && <button type="button" onClick={expandRadius}>Search within {Math.min(50,Number(filters.radiusKm)*2)} km</button>}
-            <button type="button" onClick={resetFilters}>Reset filters</button>
+            {wider && <button type="button" onClick={expandRadius}>Search within {radiusLabel(Number(wider.filters.radiusKm), unit)}</button>}
+            <button type="button" className="wh-reset-filters" onClick={resetFilters}>Reset filters</button>
           </div> : null}
         {(selected || detailError) && <div ref={panel} tabIndex={-1} className="wh-detail-panel">
           {detailBusy && <p role="status">Loading charger details…</p>}
@@ -314,7 +357,7 @@ export default function DiscoveryPage() {
             <button type="button" onClick={() => selected ? select(selected) : search(null)}>Try again</button></>}
           {details && <article className="wh-discovery-details">
             <h3>{details.city} · {details.powerKW} kW {details.chargingType.toUpperCase()}</h3>
-            <p>{connectorLabel(details)} · {distance(details)}</p>
+            <p>{connectorLabel(details)} · {listingDistance(details.distanceBandKm, unit)}</p>
             <strong>{priceLabel(details.pricePerKWhPaise)}</strong>
             <p>Exact address is private. Availability may change.</p>
             <Link to={`/book/${selected}`}>Check booking availability <ArrowRight size={16} aria-hidden="true"/></Link>
@@ -322,7 +365,7 @@ export default function DiscoveryPage() {
           <button type="button" className="wh-back-results" onClick={closePanel}>Back to results</button>
         </div>}
         {ranked(chargers, order).map(c => <div key={c._id} data-station={c._id}>
-          <Listing card={c} expanded={selected===c._id} onClick={() => select(c._id)}/>
+          <Listing card={c} unit={unit} expanded={selected===c._id} onClick={() => select(c._id)}/>
         </div>)}
         <p className="wh-discovery-note">GPS searches use a rounded location. Charger pins are approximate. Check the final price and slot before booking.</p>
       </section>

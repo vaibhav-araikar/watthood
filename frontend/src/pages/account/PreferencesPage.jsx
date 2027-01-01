@@ -241,7 +241,7 @@ export default function PreferencesPage({
             <AccountPreferenceRow
               icon={MapPin}
               title="Preferred search radius"
-              description="Default radius for the upcoming nearby charger discovery feature."
+              description="Starting radius for nearby charger searches."
               value={String(preferences.charging.searchRadiusKm)}
               options={searchRadiusOptions}
               disabled={isBusy}
@@ -258,9 +258,9 @@ export default function PreferencesPage({
               <strong>About your preferences</strong>
 
               <p>
-                Theme, language and currency are currently fixed. Charging
-                discovery preferences will be used when nearby charger search
-                becomes available.
+                Reset filters in the charger finder to use your saved radius
+                and distance unit. Changing filters in the finder only affects
+                that search. Theme, language and currency are fixed.
               </p>
             </div>
           </div>
